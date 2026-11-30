@@ -18,9 +18,11 @@ separate. These are protocol fixtures, not evidence of model context retention.
 
 The public resource API implements a runtime subset of the Anthropic service shape,
 not binary compatibility with every official SDK DTO. Provisioning, tool-result
-submission, subthreads and cross-language reference formats are
+submission and subthreads are
 outside this first slice. `SessionResult.forInput` requires exclusive sequential
 turns; `forNewSession` requires a fresh, exclusively owned session. A processed user interrupt ends observation of that turn.
 History recovery in `SessionEvents.await` retries transient reads up to three attempts per page.
 Rate limits and permanent errors surface to the caller. A failed or ambiguous write is never replayed
 by the recovery loop.
+
+<a href="runtime/README.md" target="_blank" rel="noopener noreferrer">Shared native SDK contracts and cross-language Redis takeover tests</a>

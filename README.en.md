@@ -10,7 +10,7 @@
 
 We want teams to build agent applications with a harness supplied and operated by their cloud provider. The provider runs the model and tool loop and maintains session state. Developers define the task, connect their business tools, and decide which actions need approval.
 
-**Managed Agent X takes Anthropic’s Claude Managed Agents SDK as its baseline.** The Java, Python, and Node.js editions will follow its Agent, Environment, Session, and Event semantics. Adapters will map other providers onto the same calls so an application can switch to another provider that meets its requirements by changing one binding. <a href="https://github.com/anthropics/anthropic-sdk-java/tree/v3.6.0/anthropic-java-core/src/main/kotlin/com/anthropic/services/blocking/beta" target="_blank" rel="noopener noreferrer">Anthropic Java SDK source</a>
+**Managed Agent X takes Anthropic’s Claude Managed Agents SDK as its baseline.** The Java, Python, and Node.js editions follow its Agent, Environment, Session, and Event semantics. Adapters map other providers onto the same calls so an application can switch to another provider that meets its requirements by changing one binding. <a href="https://github.com/anthropics/anthropic-sdk-java/tree/v3.6.0/anthropic-java-core/src/main/kotlin/com/anthropic/services/blocking/beta" target="_blank" rel="noopener noreferrer">Anthropic Java SDK source</a>
 
 ## Run a text turn from an endpoint
 
@@ -25,6 +25,8 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
+
+<a href="contracts/runtime/README.md" target="_blank" rel="noopener noreferrer">Cross-language contract suite and Redis takeover tests</a>
 
 ## Why use a managed agent?
 

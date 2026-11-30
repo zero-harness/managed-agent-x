@@ -10,7 +10,7 @@
 
 我们希望，今后做 Agent 应用，团队可以直接使用云厂商提供的 Harness。模型何时继续推理、何时调用工具、如何保存会话，都交给厂商运行。开发者只需定义任务、接入业务工具，并决定哪些操作需要审批。
 
-**Managed Agent X 以 Anthropic 的 Claude Managed Agents SDK 为基准。** Java、Python 和 Node.js 版将沿用 Agent、Environment、Session 和 Event 的资源语义。其他厂商由适配器映射到同一套调用；切换到满足任务要求的厂商时，业务代码只需换一处绑定。 <a href="https://github.com/anthropics/anthropic-sdk-java/tree/v3.6.0/anthropic-java-core/src/main/kotlin/com/anthropic/services/blocking/beta" target="_blank" rel="noopener noreferrer">Anthropic Java SDK 源码</a>
+**Managed Agent X 以 Anthropic 的 Claude Managed Agents SDK 为基准。** Java、Python 和 Node.js 版沿用 Agent、Environment、Session 和 Event 的资源语义。其他厂商由适配器映射到同一套调用；切换到满足任务要求的厂商时，业务代码只需换一处绑定。 <a href="https://github.com/anthropics/anthropic-sdk-java/tree/v3.6.0/anthropic-java-core/src/main/kotlin/com/anthropic/services/blocking/beta" target="_blank" rel="noopener noreferrer">Anthropic Java SDK 源码</a>
 
 ## 从一个 endpoint 跑通第一轮
 
@@ -25,6 +25,8 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
+
+<a href="contracts/runtime/README.md" target="_blank" rel="noopener noreferrer">三端共享契约与 Redis 跨语言接管验证</a>
 
 ## Managed Agent 的优点
 

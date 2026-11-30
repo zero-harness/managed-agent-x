@@ -39,18 +39,25 @@ public final class RedisRelayDemo {
                     String binding = System.getenv("MA_BINDING");
                     String name = System.getenv("MA_PROVIDER");
                     var provider = name == null ? null : ManagedAgents.Provider.valueOf(name.toUpperCase(java.util.Locale.ROOT));
-                    try (var client = ManagedAgents.connect(provider, System.getenv("MA_ENDPOINT"), System.getenv("MA_API_KEY"))) {
+                    String prefix = provider == null ? "MA_" : "MA_" + provider + "_";
+                    String endpoint = System.getenv("MA_ENDPOINT");
+                    if (endpoint == null || endpoint.isBlank()) endpoint = System.getenv(prefix + "ENDPOINT");
+                    try (var client = ManagedAgents.connect(provider, endpoint, setting(prefix, "API_KEY"))) {
                         var worker = new RedisTurnWorker(run, client, binding);
                         if (args[0].equals("recover")) worker.recover();
                         else {
                             if (args.length != 3) throw new IllegalArgumentException("Pass one quoted input message");
-                            worker.start(System.getenv("MA_AGENT_ID"), System.getenv("MA_ENVIRONMENT_ID"), args[2]);
+                            worker.start(setting(prefix, "AGENT_ID"), setting(prefix, "ENVIRONMENT_ID"), args[2]);
                         }
                     }
                 }
                 default -> throw new IllegalArgumentException("Unknown relay command");
             }
         }
+    }
+
+    private static String setting(String prefix, String key) {
+        return System.getenv().getOrDefault(prefix + key, System.getenv("MA_" + key));
     }
 
     private static void stream(RedisRunRelay run, HttpExchange exchange) throws IOException {

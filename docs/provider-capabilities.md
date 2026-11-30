@@ -40,9 +40,9 @@
 
 如果应用要把本地 `lookupOrder` 的 JSON Schema 随 Agent 配置发给厂商，百炼公开的创建接口没有这个入口，会话级 `tools` 覆盖也沿用同一结构。SSE 协议定义了函数调用与回填事件，因此能解析这些事件，并不足以证明应用可以注册任意本地函数。已有订单查询服务可以封装为 MCP，在百炼注册后将服务 ID 加入 Agent 的 `mcp_servers`。 <a href="https://help.aliyun.com/zh/model-studio/session-create" target="_blank" rel="noopener noreferrer">会话覆盖</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-custom-mcp-skills" target="_blank" rel="noopener noreferrer">接入自定义 MCP</a>
 
-## Java SDK 今天能做什么？
+## 三门语言共用哪些能力？
 
-十一家共用 `submit / await` 执行新会话的单轮文本任务。统一接口尚未提供函数注册、执行回调、审批提交或结果回填。收到 `NEEDS_ACTION` 表示任务暂停，应用需要按目标厂商的原生协议处理。上表来自文档核对，工具闭环尚待真实租户验证。 <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">可切换厂商的示例</a>
+十一家共用提交与等待两个操作。等待方法在 Java、Python、Node.js 中分别为 `await`、`await_turn`、`awaitTurn`。统一接口尚未提供函数注册、执行回调、审批提交或结果回填。收到 `NEEDS_ACTION` 表示任务暂停，应用需要按目标厂商的原生协议处理。上表来自文档核对，工具闭环尚待真实租户验证。 <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">可切换厂商的示例</a>
 
 ## 差异在哪一层处理？
 
@@ -53,4 +53,4 @@
 | 公共契约 `managed-agent-core` | 统一文本输入校验、状态和只读等待策略。等待期间只重试发生暂时故障的读取。提交回执不明时交给调用方核对。 |
 | 调用端 | 用 `reply.state()` 决定是否交付结果。`NEEDS_ACTION` 表示暂停，`UNKNOWN` 表示无法确认；`stopReason()` 供诊断。 |
 
-需要进程重启后恢复的应用，可在提交前检查 `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)`，并保存原绑定及本轮的 `sessionId`、`inputId`。十个适配器支持按 ID 查询。AWS 在 `submit` 内消费事件流，应用需保存返回的结果。七个 Session/Event 适配器还声明 `SESSION_EVENTS`。这些标记描述 Java 适配器已实现的操作，租户权限与历史保留期由厂商决定。
+需要进程重启后恢复的应用，可在提交前检查 `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)`，并保存原绑定及本轮的 `sessionId`、`inputId`。十个适配器支持按 ID 查询。AWS 在 `submit` 内消费事件流，应用需保存返回的结果。七个 Session/Event 适配器还声明 `SESSION_EVENTS`。三端使用相同的能力标记，租户权限与历史保留期由厂商决定。

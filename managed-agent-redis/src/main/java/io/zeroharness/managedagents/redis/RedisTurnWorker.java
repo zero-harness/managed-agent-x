@@ -3,6 +3,7 @@ package io.zeroharness.managedagents.redis;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.zeroharness.managedagents.*;
+import redis.clients.jedis.exceptions.JedisDataException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -99,6 +100,10 @@ public final class RedisTurnWorker {
                     return;
                 }
             }
+        } catch (JedisDataException failure) {
+            String reason = failure.getMessage();
+            if (reason == null || !reason.matches("(ERR )?(STREAM_FULL|EVENT_TOO_LARGE)")) throw failure;
+            unknown(writer, "relay_capacity_exceeded");
         } catch (ManagedAgentException failure) {
             if (failure.statusCode() != 404 && failure.statusCode() != 410) throw failure;
             unknown(writer, "upstream_history_unavailable");

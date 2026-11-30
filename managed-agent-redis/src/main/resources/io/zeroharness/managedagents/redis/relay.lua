@@ -45,9 +45,10 @@ if op == 'renew' then
 end
 if op == 'publish' then
     local source, kind, data, terminal = ARGV[3], ARGV[4], ARGV[5], ARGV[6]
-    if source == '' or #source > 4096 or not string.match(kind, '^[%w_.-]+$') or #data > 1048576 then
+    if source == '' or #source > 4096 or not string.match(kind, '^[%w_.-]+$') then
         return redis.error_reply('INVALID_EVENT')
     end
+    if #data > 1048576 then return redis.error_reply('EVENT_TOO_LARGE') end
     local field = 'event:' .. source
     local digest = redis.sha1hex(kind .. ':' .. terminal .. ':' .. data)
     local prior = redis.call('HGET', state, field)

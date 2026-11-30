@@ -40,9 +40,9 @@ These examples describe the configured resource. The actual tenant model require
 
 If the application needs to send a local `lookupOrder` schema when configuring an agent, Bailian’s published create API has no field for it. Session-level `tools` overrides use that same structure. The SSE protocol defines function call and result events, which alone do not establish a registration path. To expose an existing order service, publish it through MCP, register the server in Model Studio, and add its service ID to the agent’s `mcp_servers`. <a href="https://help.aliyun.com/zh/model-studio/session-create" target="_blank" rel="noopener noreferrer">Session overrides</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-custom-mcp-skills" target="_blank" rel="noopener noreferrer">Register a custom MCP server</a>
 
-## What can the Java SDK do today?
+## What do all three SDKs support?
 
-All eleven adapters expose `submit / await` for one text turn in a fresh session. The shared Java API does not yet expose function registration, callbacks, approval submission, or tool-result submission. A `NEEDS_ACTION` result signals a pause. Continuing requires the provider’s native protocol. The tool flows above were checked against documentation and await live tenant verification. <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">Switchable example</a>
+All eleven adapters expose `submit` for one text turn in a fresh session. The wait operation is named `await` in Java, `await_turn` in Python, and `awaitTurn` in Node.js. The shared API does not yet expose function registration, callbacks, approval submission, or tool-result submission. A `NEEDS_ACTION` result signals a pause. Continuing requires the provider’s native protocol. The tool flows above were checked against documentation and await live tenant verification. <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">Switchable example</a>
 
 ## Where are provider differences handled?
 
@@ -53,4 +53,4 @@ All eleven adapters expose `submit / await` for one text turn in a fresh session
 | Shared contract, `managed-agent-core` | Own text validation, states and the read-only wait policy. Retry the individual read that failed transiently. Surface ambiguous submissions for reconciliation. |
 | Caller | Use `reply.state()` to decide when to deliver a result. `NEEDS_ACTION` means paused, `UNKNOWN` means unconfirmed, and `stopReason()` is diagnostic. |
 
-Applications that require recovery after a restart can check `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)` before submitting. Save the original binding and the turn’s `sessionId` and `inputId`. Ten adapters support lookup by ID. AWS consumes the stream during `submit`, so persist its returned result. Seven adapters also advertise `SESSION_EVENTS`. These flags describe implemented Java operations. Account permissions and history retention depend on the provider.
+Applications that require recovery after a restart can check `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)` before submitting. Save the original binding and the turn’s `sessionId` and `inputId`. Ten adapters support lookup by ID. AWS consumes the stream during `submit`, so persist its returned result. Seven adapters also advertise `SESSION_EVENTS`. All three native SDKs expose these flags. Account permissions and history retention depend on the provider.

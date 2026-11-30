@@ -32,3 +32,6 @@ target/
 *.pem
 *.key
 *.p12
+
+# Shared protocol test fixtures
+/contracts/runtime/__pycache__/

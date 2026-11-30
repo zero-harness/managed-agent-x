@@ -131,7 +131,7 @@ and tool-action continuation. Offline fixtures cannot establish those guarantees
 
 ## Redis Streams 跨实例接力
 
-从仓库根目录执行 `mvn install`。为各进程配置同一个 `REDIS_URL`。worker 使用 `MA_PROVIDER`、`MA_ENDPOINT`、`MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID`；`MA_BINDING` 填应用分配的不可变账号和部署版本别名。AWS 使用标准 IAM 凭据链。下面的 run ID 在新的独立任务中应替换为新值。
+从仓库根目录执行 `mvn install`。为各进程配置同一个 `REDIS_URL`。worker 可以直接复用上文的 `MA_PROVIDER` 及厂商前缀配置，`MA_ENDPOINT` 可临时覆盖地址。原有 `MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID` 仍可供单一部署使用。`MA_BINDING` 填应用分配的不可变账号和部署版本别名。AWS 使用标准 IAM 凭据链。下面的 run ID 在新的独立任务中应替换为新值。
 
 ```sh
 relay() { mvn -q -pl examples exec:java -Dexec.mainClass=io.zeroharness.managedagents.examples.RedisRelayDemo "-Dexec.args=$*"; }
