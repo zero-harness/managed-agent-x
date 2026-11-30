@@ -6,7 +6,6 @@
   <dependencies>
     <dependency><groupId>io.zeroharness</groupId><artifactId>managed-agent-redis</artifactId><version>${project.version}</version></dependency>
     <dependency><groupId>io.zeroharness</groupId><artifactId>managed-agent-sdk</artifactId><version>${project.version}</version></dependency>
-    <dependency><groupId>software.amazon.eventstream</groupId><artifactId>eventstream</artifactId><version>1.0.1</version><scope>test</scope></dependency>
   </dependencies>
   <build>
     <plugins>

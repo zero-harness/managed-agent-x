@@ -1,12 +1,12 @@
 # 三端共享运行时契约
 
-三门语言运行各自的原生 SDK。测试启动一个本地 HTTP 服务，模拟十一个托管产品的协议，通过 JSON Lines 驱动每个 SDK。相同断言检查提交次数、输入与回复的归属、分页重试、SSE 去重、暂停原因、鉴权失败和提交结果不明。AWS 用合成凭据签名，读取带 CRC 的二进制响应。
+三门语言运行各自的原生 SDK。测试启动一个本地 HTTP 服务，模拟七个已准入产品的会话协议，通过 JSON Lines 驱动每个 SDK。相同断言检查提交次数、输入与回复的归属、分页重试、SSE 去重、暂停原因、鉴权失败和提交结果不明。每个适配器都要通过同一会话两轮输入及按第一轮回执恢复的用例。四种已移除的协议分别验证官方地址、显式网关和错误标注的厂商，要求在发请求前拒绝。
 
 将三个仓库按仓库名检出到同一目录。使用 JDK 17+、Maven 3.9+、Python 3.9+ 虚拟环境和 Node.js 20+。从 Java 仓库根目录运行以下命令。依赖安装后，协议用例只访问本机。
 
 ```sh
 mvn install
-python -m pip install '../managed-agent-python[aws,redis]'
+python -m pip install '../managed-agent-python[redis]'
 npm --prefix ../managed-agent-x-nodejs ci
 
 python contracts/runtime/check.py mvn -o -q -pl examples exec:java \

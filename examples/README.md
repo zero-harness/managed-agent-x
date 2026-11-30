@@ -23,14 +23,14 @@ session reuse and result boundaries; they do not prove model memory.
 ```sh
 export MA_CATPAW_ENDPOINT=https://api.catpaw.meituan.com/v1
 # 注入 MA_CATPAW_API_KEY、MA_CATPAW_AGENT_ID 和 MA_CATPAW_ENVIRONMENT_ID
-export MA_GOOGLE_ENDPOINT=https://generativelanguage.googleapis.com/v1beta
-export MA_GOOGLE_AGENT_ID=antigravity-preview-09-2026
-# 注入 MA_GOOGLE_API_KEY
+# WORKSPACE_ID 填已开通百炼 Managed Agents 的工作空间 ID
+export MA_BAILIAN_ENDPOINT="https://${WORKSPACE_ID}.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio"
+# 注入 MA_BAILIAN_API_KEY、MA_BAILIAN_AGENT_ID 和 MA_BAILIAN_ENVIRONMENT_ID
 
 export MA_PROVIDER=CATPAW
 mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
 
-export MA_PROVIDER=GOOGLE
+export MA_PROVIDER=BAILIAN
 mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
 ```
 
@@ -39,14 +39,10 @@ mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
 | `MA_PROVIDER` | 在 `MA_<厂商>_` 前缀下配置的值（各家均需 `ENDPOINT`） |
 | --- | --- |
 | `ANTHROPIC`、`KIMI`、`ZHIPU`、`BAILIAN`、`ARK`、`CATPAW`、`QODER` | `API_KEY`、已有 `AGENT_ID` 和 `ENVIRONMENT_ID`。Qoder 的凭据为访问令牌。 |
-| `OPENAI` | `API_KEY` 和已保存的 `AGENT_ID`。默认创建 OpenAI 托管环境，可通过 `ENVIRONMENT_ID` 指定预热好的环境。 |
-| `GOOGLE` | `API_KEY` 和 Gemini 托管 `AGENT_ID`。可选 `ENVIRONMENT_ID=remote` 请求远程环境。 |
-| `MICROSOFT` | `API_KEY` 填有项目访问权限的 Microsoft Entra 访问令牌。endpoint 填含项目、Agent 名称并以 `/endpoint/protocols/openai` 结尾的 Foundry 地址。 |
-| `AWS` | `AGENT_ID` 填 Harness ARN。AWS SDK 使用标准 IAM 凭据链签名，endpoint 的区域与 ARN 一致，角色需要 InvokeHarness 权限。 |
 
-<a href="../README.md" target="_blank" rel="noopener noreferrer">十一个产品的官方 endpoint</a> · <a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">示例源代码</a>
+<a href="../README.md" target="_blank" rel="noopener noreferrer">七个产品的官方 endpoint</a> · <a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">示例源代码</a>
 
-示例输出厂商、会话或任务 ID、状态和文本。OpenAI、Google 和 Foundry 可用同一账号和 endpoint 执行 `resume ID` 查询已提交任务。七家 Session/Event 协议优先使用 `resume SESSION_ID INPUT_EVENT_ID`。缺少输入 ID 时，单参数恢复只适用于本示例创建的全新、独占、仅提交过一次的会话。AWS 的 `submit` 消费本次签名调用的事件流并在本地返回最终结果，应用应自行保存该结果。
+示例输出厂商、会话或任务 ID、状态和文本。使用原账号和 endpoint，按输入回执执行 `resume SESSION_ID INPUT_EVENT_ID`。缺少输入 ID 时，单参数恢复只适用于本示例创建的全新、独占、仅提交过一次的会话。
 
 ```sh
 mvn -q -pl examples exec:java -Dexec.args='resume SESSION_ID INPUT_EVENT_ID'
@@ -62,10 +58,6 @@ mvn -q -pl examples exec:java -Dexec.args='resume SESSION_ID INPUT_EVENT_ID'
 | 美团 CatPaw | 使用 `x-api-key`，从发送回执取输入 ID，按 `next_page` 读取主线程事件。 |
 | Qoder | 使用 Bearer 访问令牌。原生 SSE 续流使用 `Last-Event-ID`。 |
 | 阿里云百炼 | 地址包含工作空间。输入封装在 `input`，状态来自 `session_status` 的内容块。待处理调用与审批批次保留在原生事件中。 |
-| OpenAI | 创建带初始输入的 Session，按根 Turn 状态判断完成，分页读取该轮的 Items。<a href="https://developers.openai.com/api/docs/guides/agents-api/sessions/events" target="_blank" rel="noopener noreferrer">Session events</a> |
-| Google | 后台创建 Interaction，按 ID 查询状态，从模型输出步骤收集文本。<a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Managed agents</a> |
-| Microsoft | 使用 Agent 专属 Responses 地址和 Entra 令牌，从 Response 读取助手输出。<a href="https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-agent" target="_blank" rel="noopener noreferrer">Prompt agent quickstart</a> |
-| AWS | AWS Java SDK 调用 InvokeHarness，解析助手文本增量和最终停止原因。<a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html" target="_blank" rel="noopener noreferrer">InvokeHarness 示例</a> |
 
 `SessionEvents.await` 只补读原会话。同一页的暂时性传输故障或 503 等服务端错误最多尝试三次，
 401、403 和 429 直接返回调用方。轮内有其他写入方时，结果归属可能无法确认。生产验证应使用目标账号实际运行两轮并模拟断网，核对输入回执、恢复后的结果和计费。
@@ -131,7 +123,7 @@ and tool-action continuation. Offline fixtures cannot establish those guarantees
 
 ## Redis Streams 跨实例接力
 
-从仓库根目录执行 `mvn install`。为各进程配置同一个 `REDIS_URL`。worker 可以直接复用上文的 `MA_PROVIDER` 及厂商前缀配置，`MA_ENDPOINT` 可临时覆盖地址。原有 `MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID` 仍可供单一部署使用。`MA_BINDING` 填应用分配的不可变账号和部署版本别名。AWS 使用标准 IAM 凭据链。下面的 run ID 在新的独立任务中应替换为新值。
+从仓库根目录执行 `mvn install`。为各进程配置同一个 `REDIS_URL`。worker 可以直接复用上文的 `MA_PROVIDER` 及厂商前缀配置，`MA_ENDPOINT` 可临时覆盖地址。原有 `MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID` 仍可供单一部署使用。`MA_BINDING` 填应用分配的不可变账号和部署版本别名。下面的 run ID 在新的独立任务中应替换为新值。
 
 ```sh
 relay() { mvn -q -pl examples exec:java -Dexec.mainClass=io.zeroharness.managedagents.examples.RedisRelayDemo "-Dexec.args=$*"; }

@@ -15,13 +15,17 @@
 ## 从一个 endpoint 跑通第一轮
 
 在根目录执行 `mvn install`，应用引入 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`。
-按厂商保存 endpoint、凭据和资源 ID 后，改 `MA_PROVIDER` 即可切换，`MA_ENDPOINT` 可临时覆盖地址。十一个产品共用同一条示例命令 `mvn -q -pl examples exec:java -Dexec.args=Hello`。
+按厂商保存 endpoint、凭据和资源 ID 后，改 `MA_PROVIDER` 即可切换，`MA_ENDPOINT` 可临时覆盖地址。七个托管产品共用同一条示例命令 `mvn -q -pl examples exec:java -Dexec.args=Hello`。
 <a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行可切换厂商的示例</a> · <a href="managed-agent-redis/README.md" target="_blank" rel="noopener noreferrer">可选 Redis 跨实例接力</a>
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {
-    var turn = client.submit(agentId, environmentId, "Hello");
-    var reply = client.await(turn, Duration.ofMinutes(2));
+    var sessions = client.beta().sessions();
+    var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
+    var receipt = sessions.events().send(session.id(), "Hello");
+    // 本例独占新建会话，回执缺少输入 ID 时也能恢复首轮。
+    String inputId = receipt.eventIds().isEmpty() ? null : receipt.eventIds().get(0);
+    var reply = client.await(new TextTurn(session.id(), inputId), Duration.ofMinutes(2));
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
@@ -38,11 +42,9 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 ## 哪些厂商已经替你跑 Agent 循环？
 
-十一个产品共用 `submit / await` 文本入口，已通过本地协议测试。覆盖范围为新会话的单轮文本任务，真实租户联调仍待完成。支持原生 Session/Event 接口的七个适配器可继续使用 `beta()`。
+七个适配器都支持将 Agent 与 Environment 绑定为托管 Session，在同一会话多轮发送输入、分页读历史并订阅实时事件。
 
-**切换前先看能力差异。** 百炼的创建接口不支持直接声明客户端函数，AWS 的子 Agent 不能继承 inline function。 <a href="docs/provider-capabilities.md" target="_blank" rel="noopener noreferrer">对照 Anthropic 查看各产品能力</a>
-
-同属阿里巴巴的两款产品分别接入。百炼使用工作空间 API Key（`BAILIAN`），Qoder Cloud Agents 托管模式使用 Qoder 访问令牌（`QODER`）。
+同属阿里巴巴的两款产品分别接入。百炼使用工作空间 API Key（`BAILIAN`），Qoder Cloud Agents 托管模式使用 Qoder 访问令牌（`QODER`）。 <a href="docs/protocol-review.md" target="_blank" rel="noopener noreferrer">查看 11 款产品的协议准入结论</a>
 
 | 厂商 | Managed Agent 产品 | Java 接入地址（HTTPS） |
 | --- | --- | --- |
@@ -53,10 +55,6 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 | 阿里巴巴 | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
 | 火山引擎 | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">方舟 Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
 | 美团 | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
-| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API（托管 Codex）</a> | `https://api.openai.com/v1` |
-| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents（可配置的 Antigravity）</a> | `https://generativelanguage.googleapis.com/v1beta` |
-| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | `https://{resource}.services.ai.azure.com/api/projects/{project}/agents/{agent}/endpoint/protocols/openai` |
-| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | `https://bedrock-agentcore.{region}.amazonaws.com` |
 
 ## 美团 CatPaw 的「脑手分离」架构
 

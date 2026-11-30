@@ -68,6 +68,7 @@ class RedisRelayTest {
     private static final class LookupClient implements ManagedAgentClient {
         final AtomicInteger submits = new AtomicInteger();
         public String provider() { return "fixture"; }
+        public BetaService beta() { throw new AssertionError("Lookup-only test double"); }
         public Set<Capability> capabilities() { return Set.of(Capability.TURN_LOOKUP); }
         public TextTurn submit(String agent, String env, String text) {
             submits.incrementAndGet();

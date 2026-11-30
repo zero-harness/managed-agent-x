@@ -2,6 +2,8 @@
 
 基准方向已确定，2026-11-06。Java 首先实现，Python 和 Node.js 共享行为契约。本文自定义类型及方法名为实现提案。
 
+本提案的厂商候选清单已由 <a href="../protocol-review.md" target="_blank" rel="noopener noreferrer">托管协议逐项评审</a> 更新。核心入口要求原生 Session 和 Event。OpenAI 待验，原有四个文本或调用级适配器已移除。
+
 ## 基准 SDK 与扩展原则
 
 Zero Harness 的目标是让云厂商直接运行 Harness。公共资源、操作和状态以 Anthropic 官方 Java SDK v3.6.0 的 Managed Agents Beta 接口为参照。下列方法已对照该版本源码；公共 SDK 使用自己的数据类型，Anthropic Beta 版本头及 DTO 由适配器封装。
@@ -101,7 +103,7 @@ if (view instanceof Completed done) {
 | Kimi · 第二个实现 | Session 接受用户事件。SSE 恢复游标、业务事件 ID、历史分页 token 各有用途；待操作项通过事件 ID 定位 | 把恢复位置封装为 checkpoint。调用方无需知道应传哪个 header 或 query 参数。[事件与游标](https://platform.kimi.com/docs/hosted-agents/event-stream) |
 | OpenAI · 结构对照 | Session 下有原生 Turn，可用其状态和已保存的输出定位本轮结果 | 执行引用可直接指向原生 Turn，业务 API 可继续使用相同的 submit/inspect 语义。[Session 与 Turn](https://developers.openai.com/api/docs/guides/agents-api/sessions) |
 
-后续候选中，CatPaw、Qoder、智谱和方舟优先验证事件边界及审批范围；百炼用于验证批次审批和异步拒绝。Google Interaction、Foundry Response 适合检验原生执行引用。AWS InvokeHarness 需先证明客户端中断后可可靠找回同一次调用的结果。上述映射是协议评估，支持级别以对应适配器的实测为准。
+百炼 Managed Agents、CatPaw、Qoder Managed Mode、智谱和方舟已按会话事件协议纳入。OpenAI 待验证 Turn/Item 与实时事件的对应关系。Google、Foundry 和 AWS 原有调用级接入已移除。
 
 ## 6. 控制面与交付顺序
 

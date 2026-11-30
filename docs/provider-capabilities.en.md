@@ -11,14 +11,10 @@ Claude Managed Agents is the baseline. This comparison covers the public provide
 | Volcengine · Ark Managed Agents | Yes | Declare `custom` on the agent and return the result for the call event. | Declaring only custom tools still enables the main agent’s default built-ins. Explicitly disable the base toolset to restrict access. | <a href="https://docs.volcengine.com/docs/ark/tools?lang=zh" target="_blank" rel="noopener noreferrer">Tools and defaults</a> |
 | Meituan · CatPaw Managed Agents | Yes | Declare the tool and its `input_schema`. Return the result with its `custom_tool_use_id`. | A child’s call can appear on the main thread. Return the original call ID so CatPaw can route the result to the child. | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">API</a> · <a href="https://catpaw.meituan.com/docs#/agent/session-events" target="_blank" rel="noopener noreferrer">Session events</a> |
 | Qoder · Cloud Agents | Yes | The session pauses with `requires_action`. Send `user.custom_tool_result` to continue. | Reconnect with `Last-Event-ID`. After a message completes, earlier delta frames are no longer replayed. Restore from the buffered message. | <a href="https://docs.qoder.com/cloud-agents/tools" target="_blank" rel="noopener noreferrer">Tools</a> · <a href="https://docs.qoder.com/zh/cloud-agents/api/sessions/events/overview" target="_blank" rel="noopener noreferrer">Reconnect</a> |
-| OpenAI · Agents API | Yes | Declare `function` on the agent. Send `agent.session.input.tool_result` with both `turn_id` and `call_id`. | After reconnecting, read pending calls from the session’s `required_actions`. A historical call may already have been answered. | <a href="https://developers.openai.com/api/docs/guides/agents-api/tools/functions" target="_blank" rel="noopener noreferrer">Functions</a> |
-| Google · Gemini Antigravity | Stateful mode only | Declare functions on the interaction. Return `function_result` in a follow-up with `previous_interaction_id`. | **Stateless function continuation is unsupported.** The follow-up must supply the same tool list as the first turn. | <a href="https://aistudio.google.com/docs/antigravity-agent#function-calling" target="_blank" rel="noopener noreferrer">Antigravity function calling</a> |
-| Microsoft · Foundry Prompt Agents | Yes | Execute the `function_call` and send `function_call_output` with its `call_id` in a follow-up response. | The Copilot harness requires the same conversation for follow-ups. It does not support chaining with `previous_response_id`. | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/function-calling" target="_blank" rel="noopener noreferrer">Functions</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/use-tools-skills-copilot-harness" target="_blank" rel="noopener noreferrer">Copilot harness</a> |
-| AWS · Bedrock AgentCore harness | Parent agent only | Declare an inline function. Call `InvokeHarness` again with the same `runtimeSessionId` and matching `toolResult`. | **Subagents cannot inherit inline functions.** Repeat any per-invocation tool override when resuming its pending call. | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html" target="_blank" rel="noopener noreferrer">Harness tools</a> |
 
 ## Managed products, wire protocols and model binding
 
-The inclusion criterion is a provider-operated agent loop. Five products including Anthropic use similar Agent, Environment, Session and Event payloads. Kimi and Bailian share that lifecycle with different message envelopes. OpenAI uses Session/Turn/Item, Google uses agent Interactions, Foundry uses agent-scoped Responses, and AWS uses InvokeHarness. The shared text-turn API covers these four through separate protocol adapters.
+Admission requires a provider-operated agent loop, a session bound to an agent and execution environment, and native session event submission, history and streaming. <a href="protocol-review.md" target="_blank" rel="noopener noreferrer">Review of all 11 products</a>
 
 | Product | Example from provider documentation | Source |
 | --- | --- | --- |
@@ -29,12 +25,8 @@ The inclusion criterion is a provider-operated agent loop. Five products includi
 | Qoder | Model tier on the agent, e.g. `ultimate` | <a href="https://docs.qoder.com/cloud-agents/quickstart" target="_blank" rel="noopener noreferrer">Docs</a> |
 | Kimi | Agent model.id, e.g. `kimi-k3.1-pro` | <a href="https://platform.kimi.com/docs/hosted-agents/agents" target="_blank" rel="noopener noreferrer">Docs</a> |
 | 百炼 / Model Studio | Agent model.id, e.g. `qwen3.7-max` | <a href="https://help.aliyun.com/zh/model-studio/agent-create" target="_blank" rel="noopener noreferrer">Docs</a> |
-| OpenAI | Saved agent selects a model, e.g. `gpt-6-sol` | <a href="https://developers.openai.com/api/docs/guides/agents-api/configuration" target="_blank" rel="noopener noreferrer">Docs</a> |
-| Google | Antigravity uses a Gemini model, e.g. `gemini-4-hydrogen` | <a href="https://aistudio.google.com/docs/antigravity-agent#model-selection" target="_blank" rel="noopener noreferrer">Docs</a> |
-| Microsoft | Prompt agent references a Foundry model deployment, e.g. `gpt-5-mini` | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/prompt-agent" target="_blank" rel="noopener noreferrer">Docs</a> |
-| AWS | Harness configuration selects a Bedrock model or inference profile, e.g. `global.anthropic.claude-sonnet-5-5` | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html" target="_blank" rel="noopener noreferrer">Docs</a> |
 
-These examples describe the configured resource. The actual tenant model requires inspecting that resource version. A custom gateway URL alone cannot verify the remote runtime. Foundry requires a saved prompt agent, Google an agent identifier, and AWS a harness ARN.
+Model IDs and tiers are examples. The tenant’s saved agent version determines the actual binding.
 
 ## Can Bailian reuse an existing business function?
 
@@ -42,7 +34,7 @@ If the application needs to send a local `lookupOrder` schema when configuring a
 
 ## What do all three SDKs support?
 
-All eleven adapters expose `submit` for one text turn in a fresh session. The wait operation is named `await` in Java, `await_turn` in Python, and `awaitTurn` in Node.js. The shared API does not yet expose function registration, callbacks, approval submission, or tool-result submission. A `NEEDS_ACTION` result signals a pause. Continuing requires the provider’s native protocol. The tool flows above were checked against documentation and await live tenant verification. <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">Switchable example</a>
+All seven adapters expose `submit` for one text turn in a fresh session. The wait operation is named `await` in Java, `await_turn` in Python, and `awaitTurn` in Node.js. The shared API does not yet expose function registration, callbacks, approval submission, or tool-result submission. A `NEEDS_ACTION` result signals a pause. Continuing requires the provider’s native protocol. The tool flows above were checked against documentation and await live tenant verification. <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">Switchable example</a>
 
 ## Where are provider differences handled?
 
@@ -53,4 +45,4 @@ All eleven adapters expose `submit` for one text turn in a fresh session. The wa
 | Shared contract, `managed-agent-core` | Own text validation, states and the read-only wait policy. Retry the individual read that failed transiently. Surface ambiguous submissions for reconciliation. |
 | Caller | Use `reply.state()` to decide when to deliver a result. `NEEDS_ACTION` means paused, `UNKNOWN` means unconfirmed, and `stopReason()` is diagnostic. |
 
-Applications that require recovery after a restart can check `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)` before submitting. Save the original binding and the turn’s `sessionId` and `inputId`. Ten adapters support lookup by ID. AWS consumes the stream during `submit`, so persist its returned result. Seven adapters also advertise `SESSION_EVENTS`. All three native SDKs expose these flags. Account permissions and history retention depend on the provider.
+Save the original binding, session ID and input event ID to recover a turn. All seven adapters expose session events and durable lookup, subject to the provider’s permissions and retention.

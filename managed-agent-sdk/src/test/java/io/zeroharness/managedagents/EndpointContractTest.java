@@ -10,7 +10,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -26,18 +25,14 @@ class EndpointContractTest {
         "https://api.anthropic.com/, anthropic", "https://api.moonshot.cn/v1/, kimi",
         "https://agent-api.bigmodel.cn/api/agent/managed, zhipu", "https://ark.cn-beijing.volces.com/api/v3, ark",
         "https://api.catpaw.meituan.com/v1, catpaw", "https://api.qoder.com/api/v1/cloud, qoder",
-        "https://api.openai.com/v1, openai", "https://generativelanguage.googleapis.com/v1beta, google",
-        "https://demo.services.ai.azure.com/api/projects/p/agents/a/endpoint/protocols/openai, microsoft",
-        "https://bedrock-agentcore.us-west-2.amazonaws.com, aws",
         "https://ws_example.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio, bailian"
     })
     void identifiesOfficialEndpointsWithoutNetwork(String endpoint, String expected) {
-        try (var client = ManagedAgents.connect(endpoint, expected.equals("aws") ? null : SYNTHETIC)) {
+        try (var client = ManagedAgents.connect(endpoint, SYNTHETIC)) {
             assertEquals(expected, client.provider());
             var capabilities = client.capabilities();
-            assertEquals(!expected.equals("aws"), capabilities.contains(ManagedAgentClient.Capability.TURN_LOOKUP));
-            assertEquals(List.of("anthropic", "kimi", "catpaw", "zhipu", "ark", "bailian", "qoder").contains(expected),
-                    capabilities.contains(ManagedAgentClient.Capability.SESSION_EVENTS));
+            assertTrue(capabilities.contains(ManagedAgentClient.Capability.TURN_LOOKUP));
+            assertTrue(capabilities.contains(ManagedAgentClient.Capability.SESSION_EVENTS));
         }
     }
 
@@ -56,54 +51,11 @@ class EndpointContractTest {
     @ParameterizedTest
     @EnumSource(ManagedAgents.Provider.class)
     void blankInputIsRejectedBeforeAnyWrite(ManagedAgents.Provider provider) {
-        String key = provider == ManagedAgents.Provider.AWS ? null : SYNTHETIC;
-        try (var client = ManagedAgents.connect(provider, "http://127.0.0.1:1", key)) {
+        try (var client = ManagedAgents.connect(provider, "http://127.0.0.1:1", SYNTHETIC)) {
             for (String text : java.util.Arrays.asList(null, "", "  ")) {
                 var error = assertThrows(IllegalArgumentException.class, () -> client.submit("agent", "env", text));
                 assertEquals("Missing input text", error.getMessage());
             }
-        }
-    }
-
-    @Test
-    void openAiReadRetryRepeatsOnlyTheFailedItemsPage() throws Exception {
-        var turnReads = new AtomicInteger();
-        var firstPageReads = new AtomicInteger();
-        var secondPageReads = new AtomicInteger();
-        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/agents/sessions/s/turns", ex -> {
-            String body;
-            if (ex.getRequestURI().getPath().endsWith("/turns")) {
-                turnReads.incrementAndGet();
-                body = """
-                        {"data":[{"id":"t","status":"completed"}]}
-                        """;
-            } else if (!ex.getRequestURI().getQuery().contains("after=cursor")) {
-                firstPageReads.incrementAndGet();
-                body = """
-                        {"data":[],"last_id":"cursor","has_more":true}
-                        """;
-            } else if (secondPageReads.incrementAndGet() == 1) {
-                send(ex, 503, "application/json", "{}");
-                return;
-            } else {
-                body = """
-                        {"data":[{"role":"assistant","type":"message","content":[{"type":"output_text","text":"ok"}]}]}
-                        """;
-            }
-            send(ex, 200, "application/json", body);
-        });
-        server.start();
-        try (var client = ManagedAgents.connect(ManagedAgents.Provider.OPENAI,
-                "http://127.0.0.1:" + server.getAddress().getPort(), SYNTHETIC)) {
-            var reply = client.await(new TextTurn("s", null), Duration.ofSeconds(3));
-            assertEquals(SessionResult.State.COMPLETED, reply.state());
-            assertEquals("ok", reply.text());
-            assertEquals(1, turnReads.get());
-            assertEquals(1, firstPageReads.get());
-            assertEquals(2, secondPageReads.get());
-        } finally {
-            server.stop(0);
         }
     }
 

@@ -17,9 +17,8 @@ public interface ManagedAgentClient extends AutoCloseable {
     /** Optional operations implemented by this adapter. Account permissions are checked by the provider. */
     default Set<Capability> capabilities() { return Set.of(); }
 
-    default BetaService beta() {
-        throw new UnsupportedOperationException(provider() + " exposes text turns through submit and await");
-    }
+    /** Every admitted adapter exposes native Agent, Environment, Session and Event resources. */
+    BetaService beta();
 
     /** Submit once. Each call starts a fresh text conversation. */
     default TextTurn submit(String agentId, String environmentId, String text) throws InterruptedException {

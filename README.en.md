@@ -20,8 +20,12 @@ Configure each account once with `MA_<PROVIDER>_ENDPOINT` and its credentials an
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {
-    var turn = client.submit(agentId, environmentId, "Hello");
-    var reply = client.await(turn, Duration.ofMinutes(2));
+    var sessions = client.beta().sessions();
+    var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
+    var receipt = sessions.events().send(session.id(), "Hello");
+    // This example owns a fresh session, so its first turn can be recovered without an input ID.
+    String inputId = receipt.eventIds().isEmpty() ? null : receipt.eventIds().get(0);
+    var reply = client.await(new TextTurn(session.id(), inputId), Duration.ofMinutes(2));
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
@@ -38,11 +42,9 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 ## Who already runs the agent loop for you?
 
-All eleven products use the same `submit / await` API for a text turn in a fresh session. Coverage comes from local wire tests. Live tenant acceptance is pending. The seven Session/Event adapters also expose the lower-level `beta()` interface.
+All seven adapters bind an agent and an environment to a provider-hosted session. Applications can submit multiple inputs, page through saved events and subscribe to live events.
 
-**Check capabilities before switching.** Bailian’s create API cannot declare client functions directly, and AWS subagents cannot inherit inline functions. <a href="docs/provider-capabilities.en.md" target="_blank" rel="noopener noreferrer">Compare all eleven products against Anthropic</a>
-
-Alibaba has two entries. Model Studio uses a workspace API key (`BAILIAN`), while Qoder Cloud Agents in Managed Mode uses a Qoder access token (`QODER`).
+Alibaba has two entries. Model Studio uses a workspace API key (`BAILIAN`), while Qoder Cloud Agents in Managed Mode uses a Qoder access token (`QODER`). <a href="docs/protocol-review.md" target="_blank" rel="noopener noreferrer">Protocol admission review for all 11 products</a>
 
 | Provider | Managed Agent product | Java endpoint (HTTPS) |
 | --- | --- | --- |
@@ -53,10 +55,6 @@ Alibaba has two entries. Model Studio uses a workspace API key (`BAILIAN`), whil
 | Alibaba | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
 | Volcengine | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">Ark Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
 | Meituan | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
-| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API (managed Codex harness)</a> | `https://api.openai.com/v1` |
-| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents (configurable Antigravity)</a> | `https://generativelanguage.googleapis.com/v1beta` |
-| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | `https://{resource}.services.ai.azure.com/api/projects/{project}/agents/{agent}/endpoint/protocols/openai` |
-| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | `https://bedrock-agentcore.{region}.amazonaws.com` |
 
 ## How Meituan CatPaw separates planning from execution
 
