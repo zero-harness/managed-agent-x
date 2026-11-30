@@ -38,19 +38,21 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 ## Who already runs the agent loop for you?
 
-All eleven providers use the same `submit / await` API for a text turn in a fresh session. Coverage comes from local wire tests. Live tenant acceptance is pending. The seven Session/Event adapters also expose the lower-level `beta()` interface.
+All eleven products use the same `submit / await` API for a text turn in a fresh session. Coverage comes from local wire tests. Live tenant acceptance is pending. The seven Session/Event adapters also expose the lower-level `beta()` interface.
 
-**Check capabilities before switching.** Bailian’s create API cannot declare client functions directly, and AWS subagents cannot inherit inline functions. <a href="docs/provider-capabilities.en.md" target="_blank" rel="noopener noreferrer">Compare all eleven providers against Anthropic</a>
+**Check capabilities before switching.** Bailian’s create API cannot declare client functions directly, and AWS subagents cannot inherit inline functions. <a href="docs/provider-capabilities.en.md" target="_blank" rel="noopener noreferrer">Compare all eleven products against Anthropic</a>
+
+Alibaba has two entries. Model Studio uses a workspace API key (`BAILIAN`), while Qoder Cloud Agents in Managed Mode uses a Qoder access token (`QODER`).
 
 | Provider | Managed Agent product | Java endpoint (HTTPS) |
 | --- | --- | --- |
 | Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |
 | Z.ai | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Z Managed Agents</a> | `https://agent-api.bigmodel.cn/api/agent/managed` |
 | Kimi | <a href="https://platform.kimi.com/docs/hosted-agents/overview" target="_blank" rel="noopener noreferrer">Kimi Hosted Agents</a> | `https://api.moonshot.cn/v1` |
-| Alibaba Cloud | <a href="https://help.aliyun.com/zh/model-studio/session-api/" target="_blank" rel="noopener noreferrer">Model Studio Managed Agents</a> | `https://{workspace_id}.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio` |
+| Alibaba | <a href="https://help.aliyun.com/zh/model-studio/session-api/" target="_blank" rel="noopener noreferrer">Alibaba Cloud Model Studio Managed Agents</a> | `https://{workspace_id}.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio` |
+| Alibaba | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
 | Volcengine | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">Ark Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
 | Meituan | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
-| Qoder | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
 | OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API (managed Codex harness)</a> | `https://api.openai.com/v1` |
 | Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents (configurable Antigravity)</a> | `https://generativelanguage.googleapis.com/v1beta` |
 | Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | `https://{resource}.services.ai.azure.com/api/projects/{project}/agents/{agent}/endpoint/protocols/openai` |

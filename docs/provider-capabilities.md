@@ -18,7 +18,7 @@
 
 ## 托管产品、原生协议与模型绑定
 
-收录条件是厂商负责运行 Agent 循环。含 Anthropic 在内的五家使用形状接近的 Agent、Environment、Session 和 Event。Kimi、百炼沿用相似生命周期，但消息封装不同。OpenAI 使用 Session/Turn/Item，Google 使用带 agent 的 Interaction，Foundry 使用 Agent 专属 Responses，AWS 使用 InvokeHarness。这四家通过各自的协议映射到公共文本入口。
+收录条件是厂商负责运行 Agent 循环。含 Anthropic 在内的五个产品使用形状接近的 Agent、Environment、Session 和 Event。Kimi、百炼沿用相似生命周期，但消息封装不同。OpenAI 使用 Session/Turn/Item，Google 使用带 agent 的 Interaction，Foundry 使用 Agent 专属 Responses，AWS 使用 InvokeHarness。这四个产品通过各自的协议映射到公共文本入口。
 
 | 产品 | 官方文档中的模型绑定示例 | 来源 |
 | --- | --- | --- |
@@ -42,7 +42,7 @@
 
 ## 三门语言共用哪些能力？
 
-十一家共用提交与等待两个操作。等待方法在 Java、Python、Node.js 中分别为 `await`、`await_turn`、`awaitTurn`。统一接口尚未提供函数注册、执行回调、审批提交或结果回填。收到 `NEEDS_ACTION` 表示任务暂停，应用需要按目标厂商的原生协议处理。上表来自文档核对，工具闭环尚待真实租户验证。 <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">可切换厂商的示例</a>
+十一个产品共用提交与等待两个操作。等待方法在 Java、Python、Node.js 中分别为 `await`、`await_turn`、`awaitTurn`。统一接口尚未提供函数注册、执行回调、审批提交或结果回填。收到 `NEEDS_ACTION` 表示任务暂停，应用需要按目标厂商的原生协议处理。上表来自文档核对，工具闭环尚待真实租户验证。 <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">可切换厂商的示例</a>
 
 ## 差异在哪一层处理？
 

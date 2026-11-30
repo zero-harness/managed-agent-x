@@ -44,7 +44,7 @@ mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
 | `MICROSOFT` | `API_KEY` 填有项目访问权限的 Microsoft Entra 访问令牌。endpoint 填含项目、Agent 名称并以 `/endpoint/protocols/openai` 结尾的 Foundry 地址。 |
 | `AWS` | `AGENT_ID` 填 Harness ARN。AWS SDK 使用标准 IAM 凭据链签名，endpoint 的区域与 ARN 一致，角色需要 InvokeHarness 权限。 |
 
-<a href="../README.md" target="_blank" rel="noopener noreferrer">十一家官方 endpoint</a> · <a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">示例源代码</a>
+<a href="../README.md" target="_blank" rel="noopener noreferrer">十一个产品的官方 endpoint</a> · <a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">示例源代码</a>
 
 示例输出厂商、会话或任务 ID、状态和文本。OpenAI、Google 和 Foundry 可用同一账号和 endpoint 执行 `resume ID` 查询已提交任务。七家 Session/Event 协议优先使用 `resume SESSION_ID INPUT_EVENT_ID`。缺少输入 ID 时，单参数恢复只适用于本示例创建的全新、独占、仅提交过一次的会话。AWS 的 `submit` 消费本次签名调用的事件流并在本地返回最终结果，应用应自行保存该结果。
 
