@@ -1,12 +1,10 @@
 package io.zeroharness.managedagents.examples;
 
-import com.anthropic.client.okhttp.AnthropicOkHttpClient;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.zeroharness.managedagents.*;
-import io.zeroharness.managedagents.anthropic.AnthropicManagedAgents;
 import io.zeroharness.managedagents.kimi.KimiManagedAgents;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -251,10 +249,8 @@ class ProviderContractTest {
 
         ManagedAgentClient client() {
             URI base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
-            if (provider.equals("kimi")) return new KimiManagedAgents(base, "offline-key");
-            return new AnthropicManagedAgents(AnthropicOkHttpClient.builder()
-                    .apiKey("offline-key").timeout(java.time.Duration.ofSeconds(3))
-                    .baseUrl(base.toString()).build());
+            return ManagedAgents.connect(ManagedAgents.Provider.valueOf(provider.toUpperCase(java.util.Locale.ROOT)),
+                    base + "/v1", "offline-key");
         }
 
         String sample(String file) throws IOException {

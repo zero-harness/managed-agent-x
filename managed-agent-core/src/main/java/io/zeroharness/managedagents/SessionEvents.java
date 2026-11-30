@@ -38,7 +38,9 @@ public final class SessionEvents {
             checkPage(pages, token);
             var snapshot = result.snapshot();
             long remaining = budget - (System.nanoTime() - start);
-            if (remaining <= 0 || (token == null && snapshot.stopped())) return snapshot;
+            // A zero wait means one full history pass with no polling or retries.
+            if (token == null && snapshot.stopped()) return snapshot;
+            if (remaining <= 0 && (budget != 0 || token == null)) return snapshot;
             if (token == null) {
                 pages.clear();
                 java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(remaining, 250_000_000L));

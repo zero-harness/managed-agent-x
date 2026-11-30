@@ -5,10 +5,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Type and payload follow Anthropic semantics; the original provider event is retained. */
-public record Event(String id, String type, JsonNode payload, JsonNode nativeEvent) {
-    boolean pendingInput() {
-        return (type.equals("user.message") || type.equals("user.interrupt")) && !payload.hasNonNull("processed_at")
-                && !nativeEvent.hasNonNull("processed_at");
+public record Event(String id, String type, JsonNode payload, JsonNode nativeEvent, boolean pendingInput) {
+    public Event(String id, String type, JsonNode payload, JsonNode nativeEvent) {
+        this(id, type, payload, nativeEvent, (type.equals("user.message") || type.equals("user.interrupt"))
+                && !nativeEvent.hasNonNull("processed_at"));
     }
 
     public String text() {
