@@ -15,18 +15,13 @@ We want teams to build agent applications with a harness supplied and operated b
 ## Run a text turn from an endpoint
 
 Install the reactor with `mvn install`, then depend on `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`.
-Supply the endpoint, its credential and the IDs of an existing Agent and Environment.
-The same Java code creates a session, sends one message and reads that turn's result.
-<a href="examples/README.md" target="_blank" rel="noopener noreferrer">Run the CatPaw example</a> · <a href="examples/src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">Java source</a>
+Configure each account once with `MA_<PROVIDER>_ENDPOINT` and its credentials and resource IDs. Select it with `MA_PROVIDER`, or override its address with `MA_ENDPOINT`. Run the same command for every provider: `mvn -q -pl examples exec:java -Dexec.args=Hello`.
+<a href="examples/README.md" target="_blank" rel="noopener noreferrer">Run the switchable example</a>
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {
-    var sessions = client.beta().sessions();
-    var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
-    var input = sessions.events().send(session.id(), "Hello");
-    var turn = input.eventIds().isEmpty() ? SessionResult.forNewSession()
-            : SessionResult.forInput(input.eventIds().get(0));
-    var reply = SessionEvents.await(sessions.events(), session.id(), turn, Duration.ofMinutes(2));
+    var turn = client.submit(agentId, environmentId, "Hello");
+    var reply = client.await(turn, Duration.ofMinutes(2));
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
@@ -41,9 +36,9 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 ## Who already runs the agent loop for you?
 
-The seven listed addresses have offline HTTP contract coverage for single-writer text sessions. Live tenant acceptance, concurrent writers and tool approval submission remain unverified or outside this release.
+All eleven providers use the same `submit / await` API for a text turn in a fresh session. Coverage comes from local wire tests. Live tenant acceptance is pending. The seven Session/Event adapters also expose the lower-level `beta()` interface.
 
-| Provider | Managed Agent product | Java endpoint (HTTPS) or adaptation work |
+| Provider | Managed Agent product | Java endpoint (HTTPS) |
 | --- | --- | --- |
 | Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |
 | Z.ai | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Z Managed Agents</a> | `https://agent-api.bigmodel.cn/api/agent/managed` |
@@ -52,10 +47,10 @@ The seven listed addresses have offline HTTP contract coverage for single-writer
 | Volcengine | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">Ark Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
 | Meituan | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
 | Qoder | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
-| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API (managed Codex harness)</a> | Pending · session events and saved items |
-| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents (configurable Antigravity)</a> | Pending · Interactions API |
-| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | Pending · Responses and Conversations |
-| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | Pending · harness invocation and AWS identity |
+| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API (managed Codex harness)</a> | `https://api.openai.com/v1` |
+| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents (configurable Antigravity)</a> | `https://generativelanguage.googleapis.com/v1beta` |
+| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | `https://{resource}.services.ai.azure.com/api/projects/{project}/agents/{agent}/endpoint/protocols/openai` |
+| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | `https://bedrock-agentcore.{region}.amazonaws.com` |
 
 ## How Meituan CatPaw separates planning from execution
 

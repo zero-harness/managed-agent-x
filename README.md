@@ -15,17 +15,13 @@
 ## 从一个 endpoint 跑通第一轮
 
 在根目录执行 `mvn install`，应用引入 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`。
-准备厂商的 endpoint、凭据、已有 Agent ID 和 Environment ID，同一段 Java 即可创建会话、发消息、读取本轮结果。
-<a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行 CatPaw 示例</a> · <a href="examples/src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">查看完整 Java 代码</a>
+按厂商保存 endpoint、凭据和资源 ID 后，改 `MA_PROVIDER` 即可切换，`MA_ENDPOINT` 可临时覆盖地址。十一家共用同一条示例命令 `mvn -q -pl examples exec:java -Dexec.args=Hello`。
+<a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行可切换厂商的示例</a>
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {
-    var sessions = client.beta().sessions();
-    var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
-    var input = sessions.events().send(session.id(), "Hello");
-    var turn = input.eventIds().isEmpty() ? SessionResult.forNewSession()
-            : SessionResult.forInput(input.eventIds().get(0));
-    var reply = SessionEvents.await(sessions.events(), session.id(), turn, Duration.ofMinutes(2));
+    var turn = client.submit(agentId, environmentId, "Hello");
+    var reply = client.await(turn, Duration.ofMinutes(2));
     System.out.println(reply.state() + " " + reply.text());
 }
 ```
@@ -40,9 +36,9 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 ## 哪些厂商已经替你跑 Agent 循环？
 
-列出地址的七家已通过单写入方文本会话的离线 HTTP 契约测试。真实账号联调仍待完成；多写入方并发、审批与工具结果回填超出本版范围。
+十一家共用 `submit / await` 文本入口，已通过本地协议测试。覆盖范围为新会话的单轮文本任务，真实租户联调仍待完成。支持原生 Session/Event 接口的七家可继续使用 `beta()`。
 
-| 厂商 | Managed Agent 产品 | Java 接入地址（HTTPS）或适配缺口 |
+| 厂商 | Managed Agent 产品 | Java 接入地址（HTTPS） |
 | --- | --- | --- |
 | Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |
 | 智谱 | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Z Managed Agents</a> | `https://agent-api.bigmodel.cn/api/agent/managed` |
@@ -51,10 +47,10 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 | 火山引擎 | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">方舟 Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
 | 美团 | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
 | Qoder | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
-| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API（托管 Codex）</a> | 待适配 · 提交用 Session Events，恢复需读 Items |
-| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents（可配置的 Antigravity）</a> | 待适配 · 需映射 Interaction |
-| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | 待适配 · 需映射 Response 与 Conversation |
-| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | 待适配 · 需映射 Harness 调用与 AWS 身份认证 |
+| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API（托管 Codex）</a> | `https://api.openai.com/v1` |
+| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents（可配置的 Antigravity）</a> | `https://generativelanguage.googleapis.com/v1beta` |
+| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | `https://{resource}.services.ai.azure.com/api/projects/{project}/agents/{agent}/endpoint/protocols/openai` |
+| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | `https://bedrock-agentcore.{region}.amazonaws.com` |
 
 ## 美团 CatPaw 的「脑手分离」架构
 

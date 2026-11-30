@@ -16,36 +16,41 @@ Anthropic and Kimi also run `ConversationDemo.run` with one session, two sequent
 and a separate result for each input event. These synthetic responses verify
 session reuse and result boundaries; they do not prove model memory.
 
-## 从 endpoint 运行第一轮（以美团 CatPaw 为例）
+## 一条命令切换厂商与 endpoint
 
-在同一账号准备一个已有 Agent 和 Environment。用密钥管理器向当前进程注入
-`MA_API_KEY`，将资源 ID 放入 `MA_AGENT_ID` 和 `MA_ENVIRONMENT_ID`。
-从仓库根目录运行：
+在根目录执行一次 `mvn install`。先用密钥管理器注入每个账号的凭据，再为常用厂商配置各自的 endpoint 与资源。例如下面两个配置可以同时保留：
 
 ```sh
-export MA_ENDPOINT=https://api.catpaw.meituan.com/v1
-mvn -q install
-mvn -q -pl examples exec:java \
-  -Dexec.mainClass=io.zeroharness.managedagents.examples.EndpointDemo \
-  -Dexec.args='"用一句话介绍你的能力"'
+export MA_CATPAW_ENDPOINT=https://api.catpaw.meituan.com/v1
+# 注入 MA_CATPAW_API_KEY、MA_CATPAW_AGENT_ID 和 MA_CATPAW_ENVIRONMENT_ID
+export MA_GOOGLE_ENDPOINT=https://generativelanguage.googleapis.com/v1beta
+export MA_GOOGLE_AGENT_ID=antigravity-preview-09-2026
+# 注入 MA_GOOGLE_API_KEY
+
+export MA_PROVIDER=CATPAW
+mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
+
+export MA_PROVIDER=GOOGLE
+mvn -q -pl examples exec:java -Dexec.args='"用一句话介绍你的能力"'
 ```
 
-<a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">完整调用示例</a>
-读取 endpoint 和凭据，创建 Session，发送一次消息，按本轮输入 ID 读取结果。
-成功时输出 `state=COMPLETED` 和回复。超时返回 `RUNNING`，需要审批时返回
-`NEEDS_ACTION`。将示例打印的会话和输入 ID 与原账号、endpoint 一起保存。
-若发送响应丢失，SDK 抛出 `SubmissionUnknownException`；已知会话可查历史核对是否受理。
-取得输入 ID 后，可以只恢复观察：
+`MA_ENDPOINT` 可以临时覆盖当前厂商的地址，`unset MA_ENDPOINT` 恢复各自的配置。显式选择厂商时，私有网关应填完整协议基地址。省略 `MA_PROVIDER` 时，SDK 根据官方 endpoint 识别协议，示例沿用 `MA_ENDPOINT`、`MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID`。
+
+| `MA_PROVIDER` | 在 `MA_<厂商>_` 前缀下配置的值（各家均需 `ENDPOINT`） |
+| --- | --- |
+| `ANTHROPIC`、`KIMI`、`ZHIPU`、`BAILIAN`、`ARK`、`CATPAW`、`QODER` | `API_KEY`、已有 `AGENT_ID` 和 `ENVIRONMENT_ID`。Qoder 的凭据为访问令牌。 |
+| `OPENAI` | `API_KEY` 和已保存的 `AGENT_ID`。默认创建 OpenAI 托管环境，可通过 `ENVIRONMENT_ID` 指定预热好的环境。 |
+| `GOOGLE` | `API_KEY` 和 Gemini 托管 `AGENT_ID`。可选 `ENVIRONMENT_ID=remote` 请求远程环境。 |
+| `MICROSOFT` | `API_KEY` 填有项目访问权限的 Microsoft Entra 访问令牌。endpoint 填含项目、Agent 名称并以 `/endpoint/protocols/openai` 结尾的 Foundry 地址。 |
+| `AWS` | `AGENT_ID` 填 Harness ARN。AWS SDK 使用标准 IAM 凭据链签名，endpoint 的区域与 ARN 一致，角色需要 InvokeHarness 权限。 |
+
+<a href="../README.md" target="_blank" rel="noopener noreferrer">十一家官方 endpoint</a> · <a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">示例源代码</a>
+
+示例输出厂商、会话或任务 ID、状态和文本。OpenAI、Google 和 Foundry 可用同一账号和 endpoint 执行 `resume ID` 查询已提交任务。七家 Session/Event 协议优先使用 `resume SESSION_ID INPUT_EVENT_ID`。缺少输入 ID 时，单参数恢复只适用于本示例创建的全新、独占、仅提交过一次的会话。AWS 的 `submit` 消费本次签名调用的事件流并在本地返回最终结果，应用应自行保存该结果。
 
 ```sh
-mvn -q -pl examples exec:java \
-  -Dexec.mainClass=io.zeroharness.managedagents.examples.EndpointDemo \
-  -Dexec.args='resume SESSION_ID INPUT_EVENT_ID'
+mvn -q -pl examples exec:java -Dexec.args='resume SESSION_ID INPUT_EVENT_ID'
 ```
-
-应用依赖 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`，从本地 Maven 安装。
-切换已适配的厂商时，替换 endpoint、该账号的凭据和资源 ID 即可。私有网关需显式选用它实际实现的协议，如
-`ManagedAgents.connect(ManagedAgents.Provider.KIMI, gatewayBaseUrl, gatewayKey)`。
 
 ### 厂商差异由谁处理？
 
@@ -57,6 +62,10 @@ mvn -q -pl examples exec:java \
 | 美团 CatPaw | 使用 `x-api-key`，从发送回执取输入 ID，按 `next_page` 读取主线程事件。 |
 | Qoder | 使用 Bearer 访问令牌。原生 SSE 续流使用 `Last-Event-ID`。 |
 | 阿里云百炼 | 地址包含工作空间。输入封装在 `input`，状态来自 `session_status` 的内容块。待处理调用与审批批次保留在原生事件中。 |
+| OpenAI | 创建带初始输入的 Session，按根 Turn 状态判断完成，分页读取该轮的 Items。<a href="https://developers.openai.com/api/docs/guides/agents-api/sessions/events" target="_blank" rel="noopener noreferrer">Session events</a> |
+| Google | 后台创建 Interaction，按 ID 查询状态，从模型输出步骤收集文本。<a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Managed agents</a> |
+| Microsoft | 使用 Agent 专属 Responses 地址和 Entra 令牌，从 Response 读取助手输出。<a href="https://learn.microsoft.com/azure/foundry/agents/quickstarts/prompt-agent" target="_blank" rel="noopener noreferrer">Prompt agent quickstart</a> |
+| AWS | AWS Java SDK 调用 InvokeHarness，解析助手文本增量和最终停止原因。<a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html" target="_blank" rel="noopener noreferrer">InvokeHarness 示例</a> |
 
 `SessionEvents.await` 只补读原会话。同一页的暂时性传输故障或 503 等服务端错误最多尝试三次，
 401、403 和 429 直接返回调用方。轮内有其他写入方时，结果归属可能无法确认。生产验证应使用目标账号实际运行两轮并模拟断网，核对输入回执、恢复后的结果和计费。
