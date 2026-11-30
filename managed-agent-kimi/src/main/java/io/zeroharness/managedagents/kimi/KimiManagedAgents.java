@@ -82,9 +82,12 @@ public final class KimiManagedAgents implements ManagedAgentClient {
             var response = http.send(builder.build(), HttpResponse.BodyHandlers.ofString());
             check(response, write, sessionId);
             return response.body().isBlank() ? JSON.createObjectNode() : JSON.readTree(response.body());
+        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+            if (write) throw new SubmissionUnknownException(sessionId, failure);
+            throw new ManagedAgentException("Invalid Kimi response", 0, null, failure);
         } catch (IOException failure) {
             if (write) throw new SubmissionUnknownException(sessionId, failure);
-            throw new ManagedAgentException("Kimi response could not be read", 0, null, failure);
+            throw new ReadTransportException("Kimi response could not be read", failure);
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             if (write) throw new SubmissionUnknownException(sessionId, failure);

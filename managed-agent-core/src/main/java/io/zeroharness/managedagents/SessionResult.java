@@ -56,7 +56,7 @@ public final class SessionResult {
         if (event.type().equals("event_start") || event.type().equals("event_delta")
                 || event.type().equals("agent.delta")) return;
         // Queued user events have no processed_at and cannot establish an execution boundary.
-        if (event.type().equals("user.message") && !event.nativeEvent().hasNonNull("processed_at")) return;
+        if (event.pendingInput()) return;
         if (event.id() == null || event.id().isBlank() || !seen.add(event.id())) return;
         if (!started) {
             started = inputEventId != null ? event.type().equals("user.message") && inputEventId.equals(event.id())
@@ -85,11 +85,21 @@ public final class SessionResult {
                 blockingIds = event.blockingEventIds();
                 state = switch (stopReason) {
                     case "end_turn" -> State.COMPLETED;
+                    case "retries_exhausted", "refusal" -> State.FAILED;
                     case "requires_action", "budget_reached" -> State.NEEDS_ACTION;
                     default -> State.UNKNOWN;
                 };
             }
-            case "session.error" -> { state = State.FAILED; error = event; }
+            case "session.error" -> {
+                if (!event.payload().path("error").path("retry_status").path("type").asText().equals("retrying")) {
+                    state = State.FAILED;
+                    error = event;
+                }
+            }
+            case "user.interrupt" -> {
+                state = State.TERMINATED;
+                stopReason = "interrupted";
+            }
             case "session.status_terminated" -> state = State.TERMINATED;
             default -> { }
         }

@@ -76,6 +76,40 @@ class SessionEventsTest {
         assertEquals(SessionResult.State.FAILED, result.snapshot().state());
     }
 
+    @Test
+    void retriesOnlyTheFailedPageAndNeverResends() throws Exception {
+        var tokens = new java.util.ArrayList<String>();
+        var done = event("{\"id\":\"end\",\"type\":\"session.status_idle\",\"stop_reason\":{\"type\":\"end_turn\"}}");
+        var start = event("{\"id\":\"start\",\"type\":\"session.status_running\"}");
+        var events = new ReadOnlyEvents() {
+            public EventPage list(String id, String token) {
+                tokens.add(token);
+                if (token == null) return new EventPage(List.of(start), "next", null);
+                if (tokens.size() == 2) throw new ManagedAgentException("Unavailable", 503, null, null);
+                return new EventPage(List.of(done), null, null);
+            }
+        };
+        var snapshot = SessionEvents.await(events, "session", SessionResult.forNewSession(), Duration.ofSeconds(3));
+        assertEquals(SessionResult.State.COMPLETED, snapshot.state());
+        assertEquals(java.util.Arrays.asList(null, "next", "next"), tokens);
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"401,1", "429,1", "503,3", "0,1"})
+    void surfacesTheLastReadErrorWithinAttemptLimit(int status, int attempts) {
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        var events = new ReadOnlyEvents() {
+            public EventPage list(String id, String token) {
+                calls.incrementAndGet();
+                throw new ManagedAgentException("Read failed", status, "req", null);
+            }
+        };
+        var failure = assertThrows(ManagedAgentException.class, () ->
+                SessionEvents.await(events, "session", SessionResult.forInput("input"), Duration.ofSeconds(3)));
+        assertEquals("req", failure.requestId());
+        assertEquals(attempts, calls.get());
+    }
+
     private abstract static class ReadOnlyEvents implements ManagedAgentClient.EventService {
         public EventSendResult send(String sessionId, String text) { throw new AssertionError("Recovery must not submit"); }
         public EventStream streamStreaming(String sessionId, String cursor) { throw new AssertionError("Unexpected stream"); }

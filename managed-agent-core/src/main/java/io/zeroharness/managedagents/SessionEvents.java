@@ -15,13 +15,36 @@ public final class SessionEvents {
         if (timeout.isNegative()) throw new IllegalArgumentException("timeout must not be negative");
         long budget = timeout.toNanos();
         long start = System.nanoTime();
-        do {
-            readHistory(events, sessionId, result);
+        Set<String> pages = new HashSet<>();
+        String token = null;
+        int failures = 0;
+        while (true) {
+            if (Thread.interrupted()) throw new InterruptedException();
+            EventPage page;
+            try {
+                page = events.list(sessionId, token);
+            } catch (ManagedAgentException failure) {
+                if (Thread.interrupted()) throw new InterruptedException();
+                long delay = 100_000_000L << failures;
+                if (!failure.retryableRead() || ++failures >= 3
+                        || budget - (System.nanoTime() - start) <= delay) throw failure;
+                java.util.concurrent.TimeUnit.NANOSECONDS.sleep(delay);
+                if (System.nanoTime() - start >= budget) throw failure;
+                continue;
+            }
+            failures = 0;
+            page.data().forEach(result::accept);
+            token = page.nextPageToken();
+            checkPage(pages, token);
             var snapshot = result.snapshot();
             long remaining = budget - (System.nanoTime() - start);
-            if (snapshot.stopped() || remaining <= 0) return snapshot;
-            java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(remaining, 250_000_000L));
-        } while (true);
+            if (remaining <= 0 || (token == null && snapshot.stopped())) return snapshot;
+            if (token == null) {
+                pages.clear();
+                java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(remaining, 250_000_000L));
+                if (System.nanoTime() - start >= budget) return snapshot;
+            }
+        }
     }
 
     public static void readHistory(ManagedAgentClient.EventService events, String sessionId,
@@ -32,10 +55,14 @@ public final class SessionEvents {
             EventPage page = events.list(sessionId, token);
             page.data().forEach(result::accept);
             token = page.nextPageToken();
-            if (token != null && !pages.add(token)) {
-                throw new ManagedAgentException("Provider repeated a history page token", 0, null, null);
-            }
+            checkPage(pages, token);
         } while (token != null);
+    }
+
+    private static void checkPage(Set<String> pages, String token) {
+        if (token != null && !pages.add(token)) {
+            throw new ManagedAgentException("Provider repeated a history page token", 0, null, null);
+        }
     }
 
     /** Open live first, then read history and deduplicate the overlapping complete events. */
@@ -49,16 +76,14 @@ public final class SessionEvents {
                 EventPage page = events.list(sessionId, token);
                 page.data().forEach(event -> history.add(new StreamFrame(event, null)));
                 token = page.nextPageToken();
-                if (token != null && !pages.add(token)) {
-                    throw new ManagedAgentException("Provider repeated a history page token", 0, null, null);
-                }
+                checkPage(pages, token);
             } while (token != null);
             Set<String> seen = new HashSet<>();
             Stream<StreamFrame> merged = Stream.concat(history.stream(), live.stream()).filter(frame -> {
                 if (frame.event() == null || frame.event().id() == null) return true;
                 String type = frame.event().type();
                 if (type.equals("event_start") || type.equals("event_delta") || type.equals("agent.delta")) return true;
-                if (type.equals("user.message") && !frame.event().nativeEvent().hasNonNull("processed_at")) return true;
+                if (frame.event().pendingInput()) return true;
                 return seen.add(frame.event().id());
             });
             return new EventStream() {

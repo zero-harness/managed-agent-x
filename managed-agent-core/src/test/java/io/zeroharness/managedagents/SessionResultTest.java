@@ -13,6 +13,29 @@ class SessionResultTest {
     }
 
     @Test
+    void retryNoticeDoesNotEndTurnAndProcessedInterruptCannotBecomeSuccess() throws Exception {
+        var result = SessionResult.forNewSession();
+        result.accept(event("""
+                {"id":"start","type":"session.status_running"}
+                """));
+        result.accept(event("""
+                {"id":"err","type":"session.error","error":{"retry_status":{"type":"retrying"}}}
+                """));
+        result.accept(event("""
+                {"id":"stop","type":"user.interrupt"}
+                """));
+        assertEquals(SessionResult.State.RUNNING, result.snapshot().state());
+        result.accept(event("""
+                {"id":"stop","type":"user.interrupt","processed_at":"time"}
+                """));
+        result.accept(event("""
+                {"id":"idle","type":"session.status_idle","stop_reason":{"type":"end_turn"}}
+                """));
+        assertEquals(SessionResult.State.TERMINATED, result.snapshot().state());
+        assertEquals("interrupted", result.snapshot().stopReason());
+    }
+
+    @Test
     void ignoresOldTurnAndDeduplicatesCompleteMessages() throws Exception {
         var result = SessionResult.forInput("input-2");
         result.accept(event("""

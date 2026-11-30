@@ -45,6 +45,8 @@ public final class AnthropicManagedAgents implements ManagedAgentClient {
             return request.get();
         } catch (AnthropicServiceException failure) {
             throw serviceFailure(failure);
+        } catch (com.anthropic.errors.AnthropicIoException failure) {
+            throw new ReadTransportException("Anthropic read failed in transport", failure);
         }
     }
 
