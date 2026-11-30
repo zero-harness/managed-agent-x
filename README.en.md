@@ -38,6 +38,8 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 All eleven providers use the same `submit / await` API for a text turn in a fresh session. Coverage comes from local wire tests. Live tenant acceptance is pending. The seven Session/Event adapters also expose the lower-level `beta()` interface.
 
+**Check capabilities before switching.** Bailian’s create API cannot declare client functions directly, and AWS subagents cannot inherit inline functions. <a href="docs/provider-capabilities.en.md" target="_blank" rel="noopener noreferrer">Compare all eleven providers against Anthropic</a>
+
 | Provider | Managed Agent product | Java endpoint (HTTPS) |
 | --- | --- | --- |
 | Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |

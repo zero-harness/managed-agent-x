@@ -1,0 +1,25 @@
+# Managed Agent 能力对照
+
+以 Claude Managed Agents 为基准，按 2026-11-30 查阅的厂商公开 API 对照。表中的「客户端函数」要求能声明参数 schema、收到调用、由应用执行并回填结果。MCP 是另一条接入路径，由平台调用已注册的服务。
+
+| 托管产品 | 客户端函数 | 原生调用方式 | 切换厂商时要处理的差异 | 官方依据 |
+| --- | --- | --- | --- | --- |
+| Anthropic · Claude Managed Agents | 支持（基准） | Agent 声明 `custom`。应用接收 `agent.custom_tool_use`，执行后发送 `user.custom_tool_result`。 | 内置工具和 MCP 可交给平台审批。自定义函数由应用决定是否执行。 | <a href="https://platform.claude.com/docs/en/managed-agents/tools" target="_blank" rel="noopener noreferrer">工具</a> · <a href="https://platform.claude.com/docs/en/managed-agents/permission-policies" target="_blank" rel="noopener noreferrer">权限</a> |
+| 智谱 · Z Managed Agents | 支持 | 在 Agent 定义中声明自定义工具，通过会话事件返回结果。 | 断线可查持久化事件。逐段预览帧没有独立 ID，也不写入历史。 | <a href="https://docs.bigmodel.cn/cn/managed-agents/tools" target="_blank" rel="noopener noreferrer">工具</a> · <a href="https://docs.bigmodel.cn/cn/managed-agents/events" target="_blank" rel="noopener noreferrer">事件</a> |
+| Kimi · Hosted Agents | 支持 | 在 Agent 的 `tools` 中声明 `custom`，用 `user.custom_tool_result` 回填。 | 断线续流要保存 SSE 游标。业务事件 ID 和历史分页字段另有用途，历史不含 `agent.delta`。 | <a href="https://platform.kimi.com/docs/hosted-agents/tools" target="_blank" rel="noopener noreferrer">工具</a> · <a href="https://platform.kimi.com/docs/hosted-agents/event-stream" target="_blank" rel="noopener noreferrer">事件流</a> |
+| 阿里云 · 百炼 Managed Agents | **创建接口不支持直接声明** | 公开的 Agent 工具类型只列 `builtin_toolkit`、`mcp_toolkit`。会话事件另有 `function_call` 和 `function_call_output`。 | **子 Agent 不支持工具审批**。已有业务工具可通过自定义 MCP 接入，见下文。 | <a href="https://help.aliyun.com/zh/model-studio/agent-create" target="_blank" rel="noopener noreferrer">创建 Agent</a> · <a href="https://help.aliyun.com/zh/model-studio/event-sse-stream" target="_blank" rel="noopener noreferrer">事件</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-builtin-tools" target="_blank" rel="noopener noreferrer">审批</a> |
+| 火山引擎 · 方舟 Managed Agents | 支持 | 在 Agent 上以 `custom` 声明工具，按调用事件回填结果。 | 主 Agent 只声明自定义工具时，内置工具仍会默认启用。要限制范围须显式关闭基础工具集。 | <a href="https://docs.volcengine.com/docs/ark/tools?lang=zh" target="_blank" rel="noopener noreferrer">工具与默认权限</a> |
+| 美团 · CatPaw Managed Agents | 支持 | 声明工具及 `input_schema`，用 `custom_tool_use_id` 回填。 | 子 Agent 的调用可投递到主线程。客户端按原调用 ID 回填，由服务端路由到子线程。 | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">接口</a> · <a href="https://catpaw.meituan.com/docs#/agent/session-events" target="_blank" rel="noopener noreferrer">会话事件</a> |
+| Qoder · Cloud Agents | 支持 | 会话以 `requires_action` 暂停，应用发送 `user.custom_tool_result`。 | 支持用 `Last-Event-ID` 重连。消息完成后，历史增量帧不再重放，应从完整消息恢复。 | <a href="https://docs.qoder.com/cloud-agents/tools" target="_blank" rel="noopener noreferrer">工具</a> · <a href="https://docs.qoder.com/zh/cloud-agents/api/sessions/events/overview" target="_blank" rel="noopener noreferrer">断线恢复</a> |
+| OpenAI · Agents API | 支持 | 在 Agent 上声明 `function`，回填 `agent.session.input.tool_result` 须带 `turn_id` 和 `call_id`。 | 重连后从 Session 的 `required_actions` 取待办。历史中的调用记录可能已经处理。 | <a href="https://developers.openai.com/api/docs/guides/agents-api/tools/functions" target="_blank" rel="noopener noreferrer">客户端函数</a> |
+| Google · Gemini Antigravity | 仅有状态模式 | 在 Interaction 声明函数，以 `previous_interaction_id` 关联后续请求并提交 `function_result`。 | **不支持无状态函数续接**。后续轮次必须再次传入与首轮相同的工具列表。 | <a href="https://aistudio.google.com/docs/antigravity-agent#function-calling" target="_blank" rel="noopener noreferrer">Antigravity 函数调用</a> |
+| Microsoft · Foundry Prompt Agents | 支持 | 应用根据 `function_call` 执行函数，在后续 Response 发送带 `call_id` 的 `function_call_output`。 | 选择 Copilot harness 时须沿用同一个 Conversation，不能用 `previous_response_id` 续接。 | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/function-calling" target="_blank" rel="noopener noreferrer">函数</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/use-tools-skills-copilot-harness" target="_blank" rel="noopener noreferrer">Copilot harness</a> |
+| AWS · Bedrock AgentCore harness | 仅主 Agent | 声明 inline function，在同一 `runtimeSessionId` 再次调用 `InvokeHarness`，提交匹配的 `toolResult`。 | **子 Agent 不继承 inline function**。按请求临时传入的函数定义，续接时须再次提供。 | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html" target="_blank" rel="noopener noreferrer">Harness 工具</a> |
+
+## 百炼能否复用现有业务函数？
+
+如果应用要把本地 `lookupOrder` 的 JSON Schema 随 Agent 配置发给厂商，百炼公开的创建接口没有这个入口，会话级 `tools` 覆盖也沿用同一结构。SSE 协议定义了函数调用与回填事件，因此能解析这些事件，并不足以证明应用可以注册任意本地函数。已有订单查询服务可以封装为 MCP，在百炼注册后将服务 ID 加入 Agent 的 `mcp_servers`。 <a href="https://help.aliyun.com/zh/model-studio/session-create" target="_blank" rel="noopener noreferrer">会话覆盖</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-custom-mcp-skills" target="_blank" rel="noopener noreferrer">接入自定义 MCP</a>
+
+## Java SDK 今天能做什么？
+
+十一家共用 `submit / await` 执行新会话的单轮文本任务。统一接口尚未提供函数注册、执行回调、审批提交或结果回填。收到 `NEEDS_ACTION` 表示任务暂停，应用需要按目标厂商的原生协议处理。上表来自文档核对，工具闭环尚待真实租户验证。 <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">可切换厂商的示例</a>

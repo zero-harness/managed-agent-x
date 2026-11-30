@@ -38,6 +38,8 @@ try (var client = ManagedAgents.connect(endpoint, apiKey)) {
 
 十一家共用 `submit / await` 文本入口，已通过本地协议测试。覆盖范围为新会话的单轮文本任务，真实租户联调仍待完成。支持原生 Session/Event 接口的七家可继续使用 `beta()`。
 
+**切换前先看能力差异。** 百炼的创建接口不支持直接声明客户端函数，AWS 的子 Agent 不能继承 inline function。 <a href="docs/provider-capabilities.md" target="_blank" rel="noopener noreferrer">对照 Anthropic 查看十一家能力</a>
+
 | 厂商 | Managed Agent 产品 | Java 接入地址（HTTPS） |
 | --- | --- | --- |
 | Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |
