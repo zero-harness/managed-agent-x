@@ -10,7 +10,6 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.concurrent.TimeUnit;
 import static io.zeroharness.managedagents.SessionResult.State.*;
 
 /** Managed-agent text APIs that expose a turn, interaction or response as the durable unit of work. */
@@ -33,7 +32,7 @@ final class NativeTextClient implements ManagedAgentClient {
     public String provider() { return provider.name().toLowerCase(Locale.ROOT); }
 
     public TextTurn submit(String agent, String environment, String text) {
-        if (text == null || text.isBlank()) throw new IllegalArgumentException("Missing input text");
+        TextTurn.requireText(text);
         ObjectNode input = AgentHttp.JSON.createObjectNode().put("input", text);
         JsonNode response;
         switch (provider) {
@@ -81,47 +80,39 @@ final class NativeTextClient implements ManagedAgentClient {
     }
 
     public TextTurn.Reply await(TextTurn turn, Duration timeout) throws InterruptedException {
-        if (timeout.isNegative()) throw new IllegalArgumentException("Negative timeout");
+        var polling = new ReadPolling(timeout);
         var reply = turn.initialReply();
         if (reply != null && reply.state() != RUNNING) return reply;
-        long start = System.nanoTime();
-        long budget = timeout.toNanos();
-        int failures = 0;
         do {
-            if (Thread.interrupted()) throw new InterruptedException();
-            try {
-                reply = switch (provider) {
-                    case OPENAI -> readOpenAi(turn);
-                    case GOOGLE -> decodeResponse(http.json(http.path("interactions", turn.sessionId()), null, null));
-                    case MICROSOFT -> decodeResponse(http.json(azureResponse(turn.sessionId()), null, null));
-                    default -> throw new IllegalStateException("Unknown text protocol");
-                };
-                if (reply.state() != RUNNING) return reply;
-                failures = 0;
-            } catch (ManagedAgentException failure) {
-                if (!failure.retryableRead() || ++failures >= 3 || budget - (System.nanoTime() - start) <= 500_000_000L) throw failure;
-            }
-            long remaining = budget - (System.nanoTime() - start);
-            if (remaining > 0) TimeUnit.NANOSECONDS.sleep(Math.min(remaining, 500_000_000L));
-        } while (System.nanoTime() - start < budget);
-        return reply == null ? new TextTurn.Reply(RUNNING, "", "pending") : reply;
+            reply = switch (provider) {
+                case OPENAI -> readOpenAi(turn, polling);
+                case GOOGLE -> decodeResponse(get(http.path("interactions", turn.sessionId()), polling));
+                case MICROSOFT -> decodeResponse(get(azureResponse(turn.sessionId()), polling));
+                default -> throw new IllegalStateException("Unknown text protocol");
+            };
+        } while (reply.state() == RUNNING && polling.nextPoll());
+        return reply;
     }
 
-    private TextTurn.Reply readOpenAi(TextTurn turn) {
+    private JsonNode get(HttpUrl url, ReadPolling polling) throws InterruptedException {
+        return polling.read(() -> http.json(url, null, null));
+    }
+
+    private TextTurn.Reply readOpenAi(TextTurn turn, ReadPolling polling) throws InterruptedException {
         String session = turn.sessionId();
         JsonNode root;
         if (turn.inputId() != null) {
-            root = http.json(http.path("agents", "sessions", session, "turns", turn.inputId()), null, null);
+            root = get(http.path("agents", "sessions", session, "turns", turn.inputId()), polling);
         } else {
             var page = http.path("agents", "sessions", session, "turns").newBuilder()
                     .addQueryParameter("order", "asc").addQueryParameter("limit", "1").build();
-            var turns = http.json(page, null, null).path("data");
+            var turns = get(page, polling).path("data");
             if (!turns.isArray()) throw invalid("Missing OpenAI turns array");
             root = turns.path(0);
         }
         String status = root.path("status").asText("");
         if (root.isMissingNode() || status.equals("waiting") || status.equals("in_progress") || status.equals("queued")) {
-            var detail = http.json(http.path("agents", "sessions", session), null, null);
+            var detail = get(http.path("agents", "sessions", session), polling);
             String sessionStatus = detail.path("status").asText("");
             if (sessionStatus.equals("requires_action")) {
                 var ids = new ArrayList<String>();
@@ -145,12 +136,13 @@ final class NativeTextClient implements ManagedAgentClient {
         var cursors = new HashSet<String>();
         var text = new StringBuilder();
         while (true) {
-            var result = http.json(items.build(), null, null);
+            var result = get(items.build(), polling);
             if (!result.path("data").isArray()) throw invalid("Missing OpenAI turn items");
             appendAssistantMessages(text, result.path("data"));
             if (!result.path("has_more").asBoolean()) return new TextTurn.Reply(COMPLETED, text.toString(), status);
             String cursor = result.path("last_id").asText("");
             if (cursor.isEmpty() || !cursors.add(cursor)) throw invalid("Invalid OpenAI item cursor");
+            if (polling.stopBetweenPages()) return new TextTurn.Reply(RUNNING, text.toString(), "reading_items");
             items.setQueryParameter("after", cursor);
         }
     }

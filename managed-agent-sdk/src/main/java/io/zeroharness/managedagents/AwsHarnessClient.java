@@ -22,10 +22,10 @@ final class AwsHarnessClient implements ManagedAgentClient {
     public String provider() { return "aws"; }
 
     public TextTurn submit(String arn, String environment, String text) throws InterruptedException {
+        TextTurn.requireText(text);
         if (arn == null || !arn.matches("arn:(aws|aws-cn|aws-us-gov):bedrock-agentcore:[a-z0-9-]+:[0-9]{12}:harness/[A-Za-z0-9_-]+")) {
             throw new IllegalArgumentException("Expected an AgentCore harness ARN");
         }
-        if (text == null || text.isBlank()) throw new IllegalArgumentException("Missing input text");
         String region = arn.split(":", 6)[3];
         if (endpoint.host().startsWith("bedrock-agentcore.") && !endpoint.host().startsWith("bedrock-agentcore." + region + ".")) {
             throw new IllegalArgumentException("Harness and endpoint regions differ");

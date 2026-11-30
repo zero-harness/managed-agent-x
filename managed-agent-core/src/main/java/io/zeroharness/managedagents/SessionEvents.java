@@ -12,39 +12,21 @@ public final class SessionEvents {
     /** Polls durable history. Timeout returns the current snapshot and does not cancel remote work. */
     public static SessionResult.Snapshot await(ManagedAgentClient.EventService events, String sessionId,
                                                 SessionResult result, Duration timeout) throws InterruptedException {
-        if (timeout.isNegative()) throw new IllegalArgumentException("timeout must not be negative");
-        long budget = timeout.toNanos();
-        long start = System.nanoTime();
+        var polling = new ReadPolling(timeout);
         Set<String> pages = new HashSet<>();
         String token = null;
-        int failures = 0;
         while (true) {
-            if (Thread.interrupted()) throw new InterruptedException();
-            EventPage page;
-            try {
-                page = events.list(sessionId, token);
-            } catch (ManagedAgentException failure) {
-                if (Thread.interrupted()) throw new InterruptedException();
-                long delay = 100_000_000L << failures;
-                if (!failure.retryableRead() || ++failures >= 3
-                        || budget - (System.nanoTime() - start) <= delay) throw failure;
-                java.util.concurrent.TimeUnit.NANOSECONDS.sleep(delay);
-                if (System.nanoTime() - start >= budget) throw failure;
-                continue;
-            }
-            failures = 0;
+            String pageToken = token;
+            EventPage page = polling.read(() -> events.list(sessionId, pageToken));
             page.data().forEach(result::accept);
             token = page.nextPageToken();
             checkPage(pages, token);
             var snapshot = result.snapshot();
-            long remaining = budget - (System.nanoTime() - start);
-            // A zero wait means one full history pass with no polling or retries.
-            if (token == null && snapshot.stopped()) return snapshot;
-            if (remaining <= 0 && (budget != 0 || token == null)) return snapshot;
             if (token == null) {
+                if (snapshot.stopped() || !polling.nextPoll()) return snapshot;
                 pages.clear();
-                java.util.concurrent.TimeUnit.NANOSECONDS.sleep(Math.min(remaining, 250_000_000L));
-                if (System.nanoTime() - start >= budget) return snapshot;
+            } else if (polling.stopBetweenPages()) {
+                return snapshot;
             }
         }
     }

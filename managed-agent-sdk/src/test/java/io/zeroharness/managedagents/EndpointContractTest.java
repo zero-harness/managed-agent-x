@@ -10,7 +10,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
@@ -45,6 +47,60 @@ class EndpointContractTest {
         assertFalse(failure.getMessage().contains(SYNTHETIC));
         assertThrows(IllegalArgumentException.class, () ->
                 ManagedAgents.connect(ManagedAgents.Provider.KIMI, "https://api.anthropic.com", SYNTHETIC));
+    }
+
+    @ParameterizedTest
+    @EnumSource(ManagedAgents.Provider.class)
+    void blankInputIsRejectedBeforeAnyWrite(ManagedAgents.Provider provider) {
+        String key = provider == ManagedAgents.Provider.AWS ? null : SYNTHETIC;
+        try (var client = ManagedAgents.connect(provider, "http://127.0.0.1:1", key)) {
+            for (String text : java.util.Arrays.asList(null, "", "  ")) {
+                var error = assertThrows(IllegalArgumentException.class, () -> client.submit("agent", "env", text));
+                assertEquals("Missing input text", error.getMessage());
+            }
+        }
+    }
+
+    @Test
+    void openAiReadRetryRepeatsOnlyTheFailedItemsPage() throws Exception {
+        var turnReads = new AtomicInteger();
+        var firstPageReads = new AtomicInteger();
+        var secondPageReads = new AtomicInteger();
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/agents/sessions/s/turns", ex -> {
+            String body;
+            if (ex.getRequestURI().getPath().endsWith("/turns")) {
+                turnReads.incrementAndGet();
+                body = """
+                        {"data":[{"id":"t","status":"completed"}]}
+                        """;
+            } else if (!ex.getRequestURI().getQuery().contains("after=cursor")) {
+                firstPageReads.incrementAndGet();
+                body = """
+                        {"data":[],"last_id":"cursor","has_more":true}
+                        """;
+            } else if (secondPageReads.incrementAndGet() == 1) {
+                send(ex, 503, "application/json", "{}");
+                return;
+            } else {
+                body = """
+                        {"data":[{"role":"assistant","type":"message","content":[{"type":"output_text","text":"ok"}]}]}
+                        """;
+            }
+            send(ex, 200, "application/json", body);
+        });
+        server.start();
+        try (var client = ManagedAgents.connect(ManagedAgents.Provider.OPENAI,
+                "http://127.0.0.1:" + server.getAddress().getPort(), SYNTHETIC)) {
+            var reply = client.await(new TextTurn("s", null), Duration.ofSeconds(3));
+            assertEquals(SessionResult.State.COMPLETED, reply.state());
+            assertEquals("ok", reply.text());
+            assertEquals(1, turnReads.get());
+            assertEquals(1, firstPageReads.get());
+            assertEquals(2, secondPageReads.get());
+        } finally {
+            server.stop(0);
+        }
     }
 
     private static final String DOTTED_HISTORY = """

@@ -11,7 +11,7 @@ public interface ManagedAgentClient extends AutoCloseable {
 
     /** Submit once. Each call starts a fresh text conversation. */
     default TextTurn submit(String agentId, String environmentId, String text) throws InterruptedException {
-        java.util.Objects.requireNonNull(text, "text");
+        TextTurn.requireText(text);
         var sessions = beta().sessions();
         var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
         var receipt = sessions.events().send(session.id(), text);
