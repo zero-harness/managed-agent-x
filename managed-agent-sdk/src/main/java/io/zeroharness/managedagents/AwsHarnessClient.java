@@ -6,6 +6,8 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.bedrockagentcore.BedrockAgentCoreAsyncClient;
 import software.amazon.awssdk.services.bedrockagentcore.model.*;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import static io.zeroharness.managedagents.SessionResult.State.*;
@@ -37,13 +39,20 @@ final class AwsHarnessClient implements ManagedAgentClient {
         class Message {
             boolean assistant;
             String stop;
+            final List<String> toolCalls = new ArrayList<>();
         }
         var message = new Message();
         var handler = InvokeHarnessResponseHandler.builder().subscriber(InvokeHarnessResponseHandler.Visitor.builder()
                 .onMessageStart(event -> {
                     message.assistant = "assistant".equals(event.roleAsString());
                     message.stop = null;
+                    message.toolCalls.clear();
                     output.setLength(0);
+                })
+                .onContentBlockStart(event -> {
+                    if (message.assistant && event.start() != null && event.start().toolUse() != null) {
+                        message.toolCalls.add(event.start().toolUse().toolUseId());
+                    }
                 })
                 .onContentBlockDelta(event -> {
                     if (message.assistant && event.delta() != null && event.delta().text() != null) output.append(event.delta().text());
@@ -74,11 +83,18 @@ final class AwsHarnessClient implements ManagedAgentClient {
         var state = switch (message.stop) {
             case "end_turn", "stop_sequence" -> COMPLETED;
             case "interrupted" -> TERMINATED;
+            case "tool_use" -> NEEDS_ACTION;
             case "max_tokens", "max_iterations_exceeded", "max_output_tokens_exceeded", "malformed_tool_use",
                     "content_filtered", "malformed_model_output", "model_context_window_exceeded", "timeout_exceeded", "hook_stopped" -> FAILED;
             default -> UNKNOWN;
         };
-        return new TextTurn(session, null, new TextTurn.Reply(state, output.toString(), message.stop));
+        // With mixed tool blocks the stop reason alone does not identify every pending call.
+        List<String> pending = List.of();
+        if (state == NEEDS_ACTION && message.toolCalls.size() == 1) {
+            String id = message.toolCalls.get(0);
+            if (id != null && !id.isBlank()) pending = List.of(id);
+        }
+        return new TextTurn(session, null, new TextTurn.Reply(state, output.toString(), message.stop, pending));
     }
 
     public TextTurn.Reply await(TextTurn turn, Duration timeout) {

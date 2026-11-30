@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.*;
@@ -147,6 +147,52 @@ class EndpointSwitchTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"OPENAI", "GOOGLE", "MICROSOFT"})
+    void exampleReportsProviderPausesWithoutCompletingOrResubmitting(String provider) throws Exception {
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var writes = new AtomicInteger();
+        server.createContext("/", ex -> {
+            String response;
+            if (ex.getRequestMethod().equals("POST")) {
+                writes.incrementAndGet();
+                response = "{\"id\":\"s\",\"status\":\"in_progress\"}";
+            } else if (provider.equals("GOOGLE")) {
+                response = """
+                        {"status":"requires_action","steps":[{"type":"function_call","id":"handled"},
+                        {"type":"function_result","call_id":"handled"},{"type":"function_call","id":"pending"}]}
+                        """;
+            } else if (provider.equals("MICROSOFT")) {
+                response = """
+                        {"status":"completed","output":[{"type":"function_call","call_id":"pending"}]}
+                        """;
+            } else if (ex.getRequestURI().getPath().endsWith("/turns")) {
+                response = """
+                        {"data":[{"id":"t","status":"waiting"}]}
+                        """;
+            } else {
+                response = """
+                        {"status":"budget_reached"}
+                        """;
+            }
+            respond(ex, 200, "application/json", response.getBytes(StandardCharsets.UTF_8));
+        });
+        server.start();
+        try {
+            var reply = EndpointDemo.execute(new String[]{"hello"}, profile(provider, server)::get);
+            assertEquals(SessionResult.State.NEEDS_ACTION, reply.state());
+            if (provider.equals("OPENAI")) {
+                assertEquals("budget_reached", reply.stopReason());
+                assertTrue(reply.blockingEventIds().isEmpty());
+            } else {
+                assertEquals(java.util.List.of("pending"), reply.blockingEventIds());
+            }
+            assertEquals(1, writes.get());
+        } finally {
+            server.stop(0);
+        }
+    }
+
     private static String assistantMessage() {
         return "{\"role\":\"assistant\",\"type\":\"message\",\"content\":[{\"type\":\"output_text\",\"text\":\"ok\"}]}";
     }
@@ -157,8 +203,9 @@ class EndpointSwitchTest {
                 "MA_" + provider + "_ENDPOINT", "http://127.0.0.1:" + server.getAddress().getPort() + "/custom");
     }
 
-    @Test
-    void awsExampleSignsInvokeHarnessAndReadsTheBinaryEventStream() throws Exception {
+    @ParameterizedTest
+    @CsvSource({"end_turn,COMPLETED", "tool_use,NEEDS_ACTION"})
+    void awsExampleSignsInvokeHarnessAndReadsTheBinaryEventStream(String reason, String state) throws Exception {
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var errors = new AtomicReference<Throwable>();
         var writes = new AtomicInteger();
@@ -173,7 +220,12 @@ class EndpointSwitchTest {
                 var bytes = new ByteArrayOutputStream();
                 frame(bytes, "messageStart", "{\"role\":\"assistant\"}");
                 frame(bytes, "contentBlockDelta", "{\"contentBlockIndex\":0,\"delta\":{\"text\":\"aws-ok\"}}");
-                frame(bytes, "messageStop", "{\"stopReason\":\"end_turn\"}");
+                if (reason.equals("tool_use")) {
+                    frame(bytes, "contentBlockStart", """
+                            {"contentBlockIndex":1,"start":{"toolUse":{"toolUseId":"pending","name":"lookup"}}}
+                            """);
+                }
+                frame(bytes, "messageStop", "{\"stopReason\":\"" + reason + "\"}");
                 respond(ex, 200, "application/vnd.amazon.eventstream", bytes.toByteArray());
             } catch (Throwable failure) {
                 errors.set(failure);
@@ -198,7 +250,8 @@ class EndpointSwitchTest {
                 assertTrue(child.waitFor(30, TimeUnit.SECONDS));
                 String output = new String(child.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
                 assertEquals(0, child.exitValue(), output);
-                assertTrue(output.contains("state=COMPLETED") && output.contains("aws-ok"), output);
+                assertTrue(output.contains("state=" + state) && output.contains("aws-ok"), output);
+                if (reason.equals("tool_use")) assertTrue(output.contains("pending=[pending]"), output);
                 assertEquals(1, writes.get());
             } finally {
                 if (child.isAlive()) child.destroyForcibly();

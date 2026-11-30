@@ -7,6 +7,8 @@ import okhttp3.HttpUrl;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 import static io.zeroharness.managedagents.SessionResult.State.*;
@@ -129,7 +131,8 @@ final class NativeTextClient implements ManagedAgentClient {
                 }
                 return new TextTurn.Reply(NEEDS_ACTION, "", sessionStatus, ids);
             }
-            if (sessionStatus.equals("failed") || sessionStatus.equals("budget_reached")) {
+            if (sessionStatus.equals("budget_reached")) return new TextTurn.Reply(NEEDS_ACTION, "", sessionStatus);
+            if (sessionStatus.equals("failed")) {
                 return new TextTurn.Reply(FAILED, "", sessionStatus);
             }
             return new TextTurn.Reply(RUNNING, "", status);
@@ -156,8 +159,20 @@ final class NativeTextClient implements ManagedAgentClient {
         String status = response.path("status").asText("");
         var text = new StringBuilder();
         if (provider == ManagedAgents.Provider.GOOGLE) {
+            var calls = new LinkedHashSet<String>();
+            var answered = new HashSet<String>();
             for (var step : response.path("steps")) {
-                if (step.path("type").asText().equals("model_output")) appendText(text, step.path("content"), "text");
+                switch (step.path("type").asText()) {
+                    case "model_output" -> appendText(text, step.path("content"), "text");
+                    case "function_call" -> calls.add(step.path("id").asText(""));
+                    case "function_result" -> answered.add(step.path("call_id").asText(""));
+                    default -> { }
+                }
+            }
+            if (state(status) == NEEDS_ACTION) {
+                calls.remove("");
+                calls.removeAll(answered);
+                return new TextTurn.Reply(NEEDS_ACTION, text.toString(), status, List.copyOf(calls));
             }
         } else {
             var pending = new ArrayList<String>();
