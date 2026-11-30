@@ -12,6 +12,7 @@ import com.anthropic.models.beta.sessions.events.EventSendParams;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.zeroharness.managedagents.*;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -42,6 +43,7 @@ public final class AnthropicManagedAgents implements ManagedAgentClient {
     }
 
     public String provider() { return "anthropic"; }
+    public Set<Capability> capabilities() { return Set.of(Capability.SESSION_EVENTS, Capability.TURN_LOOKUP); }
     public BetaService beta() { return beta; }
     public void close() { sdk.close(); }
 

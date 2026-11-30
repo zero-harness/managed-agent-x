@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import static io.zeroharness.managedagents.SessionResult.State.*;
 
@@ -30,6 +31,7 @@ final class NativeTextClient implements ManagedAgentClient {
     }
 
     public String provider() { return provider.name().toLowerCase(Locale.ROOT); }
+    public Set<Capability> capabilities() { return Set.of(Capability.TURN_LOOKUP); }
 
     public TextTurn submit(String agent, String environment, String text) {
         TextTurn.requireText(text);

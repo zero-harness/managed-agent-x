@@ -28,6 +28,9 @@ public final class EndpointDemo {
         if (endpoint == null || endpoint.isBlank()) endpoint = config.apply(prefix + "ENDPOINT");
         if (endpoint == null || endpoint.isBlank()) throw new IllegalArgumentException("Set MA_ENDPOINT or " + prefix + "ENDPOINT");
         try (var client = ManagedAgents.connect(provider, endpoint, config.apply(prefix + "API_KEY"))) {
+            if (resume && !client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)) {
+                throw new UnsupportedOperationException("This adapter returns the result during submit. Save that result locally.");
+            }
             var reply = resume
                     ? client.await(new TextTurn(args[1], args.length == 3 ? args[2] : null), Duration.ofMinutes(2))
                     : run(client, config.apply(prefix + "AGENT_ID"), config.apply(prefix + "ENVIRONMENT_ID"), args[0]);

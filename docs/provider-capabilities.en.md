@@ -23,3 +23,14 @@ If the application needs to send a local `lookupOrder` schema when configuring a
 ## What can the Java SDK do today?
 
 All eleven adapters expose `submit / await` for one text turn in a fresh session. The shared Java API does not yet expose function registration, callbacks, approval submission, or tool-result submission. A `NEEDS_ACTION` result signals a pause. Continuing requires the provider’s native protocol. The tool flows above were checked against documentation and await live tenant verification. <a href="../examples/README.md" target="_blank" rel="noopener noreferrer">Switchable example</a>
+
+## Where are provider differences handled?
+
+| Layer | Responsibility |
+| --- | --- |
+| Connection entry point, `ManagedAgents.connect` | Select the adapter from an official endpoint or an explicit protocol. Deployment configuration supplies the gateway, credentials and resource IDs. |
+| Protocol adapter | Handle authentication, request formats, page cursors and event decoding. Map native responses such as budget pauses or tool requests to `Reply.state()`, retaining a diagnostic reason and identifiable pending IDs. |
+| Shared contract, `managed-agent-core` | Own text validation, states and the read-only wait policy. Retry the individual read that failed transiently. Surface ambiguous submissions for reconciliation. |
+| Caller | Use `reply.state()` to decide when to deliver a result. `NEEDS_ACTION` means paused, `UNKNOWN` means unconfirmed, and `stopReason()` is diagnostic. |
+
+Applications that require recovery after a restart can check `client.capabilities().contains(ManagedAgentClient.Capability.TURN_LOOKUP)` before submitting. Save the original binding and the turn’s `sessionId` and `inputId`. Ten adapters support lookup by ID. AWS consumes the stream during `submit`, so persist its returned result. Seven adapters also advertise `SESSION_EVENTS`. These flags describe implemented Java operations. Account permissions and history retention depend on the provider.

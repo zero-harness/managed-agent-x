@@ -13,6 +13,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Objects;
 
 /** Kimi Hosted Agents REST/SSE protocol, kimi-api-version 2026-09-01-beta. */
@@ -35,6 +36,7 @@ public final class KimiManagedAgents implements ManagedAgentClient {
     }
 
     public String provider() { return "kimi"; }
+    public Set<Capability> capabilities() { return Set.of(Capability.SESSION_EVENTS, Capability.TURN_LOOKUP); }
     public BetaService beta() { return beta; }
 
     private static String encode(String value) {

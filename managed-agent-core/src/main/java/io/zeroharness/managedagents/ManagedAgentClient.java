@@ -1,10 +1,22 @@
 package io.zeroharness.managedagents;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Set;
 
 /** Runtime subset of the Anthropic Managed Agents resource API. */
 public interface ManagedAgentClient extends AutoCloseable {
+    enum Capability {
+        /** The adapter implements beta().sessions() and its event operations. */
+        SESSION_EVENTS,
+        /** Await a fresh, exclusive text turn on its original binding using its saved identifiers. */
+        TURN_LOOKUP
+    }
+
     String provider();
+
+    /** Optional operations implemented by this adapter. Account permissions are checked by the provider. */
+    default Set<Capability> capabilities() { return Set.of(); }
+
     default BetaService beta() {
         throw new UnsupportedOperationException(provider() + " exposes text turns through submit and await");
     }

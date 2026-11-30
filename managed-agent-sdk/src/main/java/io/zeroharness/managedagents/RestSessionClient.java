@@ -8,6 +8,7 @@ import okhttp3.Response;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Objects;
 
@@ -29,6 +30,7 @@ final class RestSessionClient implements ManagedAgentClient, ManagedAgentClient.
     }
 
     public String provider() { return provider.name().toLowerCase(Locale.ROOT); }
+    public Set<Capability> capabilities() { return Set.of(Capability.SESSION_EVENTS, Capability.TURN_LOOKUP); }
     public BetaService beta() { return this; }
     public SessionService sessions() { return this; }
     public EventService events() { return this; }

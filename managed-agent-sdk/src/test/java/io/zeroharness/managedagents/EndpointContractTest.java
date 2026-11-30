@@ -34,6 +34,10 @@ class EndpointContractTest {
     void identifiesOfficialEndpointsWithoutNetwork(String endpoint, String expected) {
         try (var client = ManagedAgents.connect(endpoint, expected.equals("aws") ? null : SYNTHETIC)) {
             assertEquals(expected, client.provider());
+            var capabilities = client.capabilities();
+            assertEquals(!expected.equals("aws"), capabilities.contains(ManagedAgentClient.Capability.TURN_LOOKUP));
+            assertEquals(List.of("anthropic", "kimi", "catpaw", "zhipu", "ark", "bailian", "qoder").contains(expected),
+                    capabilities.contains(ManagedAgentClient.Capability.SESSION_EVENTS));
         }
     }
 
