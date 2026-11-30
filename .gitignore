@@ -25,3 +25,10 @@ replay_pid*
 
 # Maven build output
 target/
+
+# Local provider credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12

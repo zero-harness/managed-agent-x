@@ -18,8 +18,9 @@ separate. These are protocol fixtures, not evidence of model context retention.
 
 The public resource API implements a runtime subset of the Anthropic service shape,
 not binary compatibility with every official SDK DTO. Provisioning, tool-result
-submission, subthreads, automatic retries and cross-language reference formats are
+submission, subthreads and cross-language reference formats are
 outside this first slice. `SessionResult.forInput` requires exclusive sequential
-turns; `forNewSession` requires a fresh, exclusively owned session. An interrupted
-Anthropic turn can also report `end_turn`; the SDK preserves that reason and does
-not infer the user's original intent was fulfilled.
+turns; `forNewSession` requires a fresh, exclusively owned session. A processed user interrupt ends observation of that turn.
+History recovery in `SessionEvents.await` retries transient reads up to three attempts per page.
+Rate limits and permanent errors surface to the caller. A failed or ambiguous write is never replayed
+by the recovery loop.

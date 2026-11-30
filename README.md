@@ -12,6 +12,24 @@
 
 **Managed Agent X 以 Anthropic 的 Claude Managed Agents SDK 为基准。** Java、Python 和 Node.js 版将沿用 Agent、Environment、Session 和 Event 的资源语义。其他厂商由适配器映射到同一套调用；切换到满足任务要求的厂商时，业务代码只需换一处绑定。 <a href="https://github.com/anthropics/anthropic-sdk-java/tree/v3.6.0/anthropic-java-core/src/main/kotlin/com/anthropic/services/blocking/beta" target="_blank" rel="noopener noreferrer">Anthropic Java SDK 源码</a>
 
+## 从一个 endpoint 跑通第一轮
+
+在根目录执行 `mvn install`，应用引入 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`。
+准备厂商的 endpoint、凭据、已有 Agent ID 和 Environment ID，同一段 Java 即可创建会话、发消息、读取本轮结果。
+<a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行 CatPaw 示例</a> · <a href="examples/src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">查看完整 Java 代码</a>
+
+```java
+try (var client = ManagedAgents.connect(endpoint, apiKey)) {
+    var sessions = client.beta().sessions();
+    var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
+    var input = sessions.events().send(session.id(), "Hello");
+    var turn = input.eventIds().isEmpty() ? SessionResult.forNewSession()
+            : SessionResult.forInput(input.eventIds().get(0));
+    var reply = SessionEvents.await(sessions.events(), session.id(), turn, Duration.ofMinutes(2));
+    System.out.println(reply.state() + " " + reply.text());
+}
+```
+
 ## Managed Agent 的优点
 
 - **少搭一套运行时**：平台维护推理循环和上下文，代码可在隔离沙箱中执行。
@@ -22,19 +40,21 @@
 
 ## 哪些厂商已经替你跑 Agent 循环？
 
-| 厂商 | 适配目标 · SDK 设计中 |
-| --- | --- |
-| Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> |
-| 智谱 | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Z Managed Agents</a> |
-| Kimi | <a href="https://platform.kimi.com/docs/hosted-agents/overview" target="_blank" rel="noopener noreferrer">Kimi Hosted Agents</a> |
-| 阿里云 | <a href="https://help.aliyun.com/zh/model-studio/session-api/" target="_blank" rel="noopener noreferrer">百炼 Managed Agents</a> |
-| 火山引擎 | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">方舟 Managed Agents</a> |
-| 美团 | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> |
-| Qoder | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> |
-| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API（托管 Codex）</a> |
-| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents（可配置的 Antigravity）</a> |
-| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> |
-| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> |
+列出地址的七家已通过单写入方文本会话的离线 HTTP 契约测试。真实账号联调仍待完成；多写入方并发、审批与工具结果回填超出本版范围。
+
+| 厂商 | Managed Agent 产品 | Java 接入地址（HTTPS）或适配缺口 |
+| --- | --- | --- |
+| Anthropic | <a href="https://platform.claude.com/docs/en/managed-agents/sessions" target="_blank" rel="noopener noreferrer">Claude Managed Agents</a> | `https://api.anthropic.com/v1` |
+| 智谱 | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Z Managed Agents</a> | `https://agent-api.bigmodel.cn/api/agent/managed` |
+| Kimi | <a href="https://platform.kimi.com/docs/hosted-agents/overview" target="_blank" rel="noopener noreferrer">Kimi Hosted Agents</a> | `https://api.moonshot.cn/v1` |
+| 阿里云 | <a href="https://help.aliyun.com/zh/model-studio/session-api/" target="_blank" rel="noopener noreferrer">百炼 Managed Agents</a> | `https://{workspace_id}.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio` |
+| 火山引擎 | <a href="https://docs.volcengine.com/docs/ark/start-session?lang=zh" target="_blank" rel="noopener noreferrer">方舟 Managed Agents</a> | `https://ark.cn-beijing.volces.com/api/v3` |
+| 美团 | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">CatPaw Managed Agents</a> | `https://api.catpaw.meituan.com/v1` |
+| Qoder | <a href="https://docs.qoder.com/cloud-agents/overview" target="_blank" rel="noopener noreferrer">Qoder Cloud Agents</a> | `https://api.qoder.com/api/v1/cloud` |
+| OpenAI | <a href="https://developers.openai.com/api/docs/guides/agents-api/architecture" target="_blank" rel="noopener noreferrer">Agents API（托管 Codex）</a> | 待适配 · 提交用 Session Events，恢复需读 Items |
+| Google | <a href="https://ai.google.dev/gemini-api/docs/custom-agents" target="_blank" rel="noopener noreferrer">Gemini Managed Agents（可配置的 Antigravity）</a> | 待适配 · 需映射 Interaction |
+| Microsoft | <a href="https://learn.microsoft.com/azure/foundry/agents/concepts/prompt-agents" target="_blank" rel="noopener noreferrer">Foundry Prompt Agents</a> | 待适配 · 需映射 Response 与 Conversation |
+| AWS | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-vs-runtime.html" target="_blank" rel="noopener noreferrer">Amazon Bedrock AgentCore harness</a> | 待适配 · 需映射 Harness 调用与 AWS 身份认证 |
 
 ## 美团 CatPaw 的「脑手分离」架构
 

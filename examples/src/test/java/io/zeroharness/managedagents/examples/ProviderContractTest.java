@@ -254,7 +254,9 @@ class ProviderContractTest {
         }
 
         String sample(String file) throws IOException {
-            try (var input = getClass().getResourceAsStream("/contracts/" + provider + "/" + file)) {
+            // CatPaw shares the complete dotted events used by this single-turn example.
+            String samples = provider.equals("catpaw") ? "anthropic" : provider;
+            try (var input = getClass().getResourceAsStream("/contracts/" + samples + "/" + file)) {
                 if (input == null) throw new IOException("Missing fixture " + file);
                 return new String(input.readAllBytes(), StandardCharsets.UTF_8);
             }
@@ -275,6 +277,9 @@ class ProviderContractTest {
                 if (provider.equals("kimi")) {
                     assertEquals("Bearer offline-key", exchange.getRequestHeaders().getFirst("Authorization"));
                     assertEquals(KimiManagedAgents.API_VERSION, exchange.getRequestHeaders().getFirst("kimi-api-version"));
+                } else if (provider.equals("catpaw")) {
+                    assertEquals("offline-key", exchange.getRequestHeaders().getFirst("x-api-key"));
+                    assertNull(exchange.getRequestHeaders().getFirst("Authorization"));
                 } else {
                     assertTrue("offline-key".equals(exchange.getRequestHeaders().getFirst("x-api-key"))
                                     || "Bearer offline-key".equals(exchange.getRequestHeaders().getFirst("Authorization")),

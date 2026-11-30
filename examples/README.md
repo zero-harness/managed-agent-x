@@ -10,58 +10,58 @@ mvn -q -pl examples exec:java \
 ```
 
 The offline demo calls the production adapters against local HTTP/SSE fixtures.
-Both bindings run the same `SessionDemo.run` code, submit once, disconnect, and
+CatPaw, Anthropic and Kimi run the same `EndpointDemo.run` code, submit once and
 recover `Complete result.` from paginated history. No provider account is used.
-It also runs `ConversationDemo.run`: one session, two sequential submissions,
+Anthropic and Kimi also run `ConversationDemo.run` with one session, two sequential submissions,
 and a separate result for each input event. These synthetic responses verify
 session reuse and result boundaries; they do not prove model memory.
 
-## 调用代码
+## 从 endpoint 运行第一轮（以美团 CatPaw 为例）
 
-- [`SessionDemo.java`](src/main/java/io/zeroharness/managedagents/examples/SessionDemo.java)：选择厂商、读取预建资源、创建会话、提交消息、断流后读回结果，以及恢复已提交任务。
-- [`ConversationDemo.java`](src/main/java/io/zeroharness/managedagents/examples/ConversationDemo.java)：复用同一会话连续运行两轮；每轮单独按输入事件 ID 取结果，只有正常完成才提交下一轮。
-- [`OfflineDemo.java`](src/test/java/io/zeroharness/managedagents/examples/OfflineDemo.java)：无需账号的双厂商演示，使用真实适配器访问本地协议服务。
+在同一账号准备一个已有 Agent 和 Environment。用密钥管理器向当前进程注入
+`MA_API_KEY`，将资源 ID 放入 `MA_AGENT_ID` 和 `MA_ENVIRONMENT_ID`。
+从仓库根目录运行：
 
-应用安装 `io.zeroharness:managed-agent-core:0.1.0-SNAPSHOT` 和所需的
-`managed-agent-anthropic` / `managed-agent-kimi` 模块。当前先运行上面的
-`mvn install` 安装到本地 Maven 仓库。厂商只在客户端装配处选择：
-
-```java
-// Anthropic：使用官方 SDK 3.6.0，显式指定凭据与服务地址。
-ManagedAgentClient client = new AnthropicManagedAgents(
-    AnthropicOkHttpClient.builder()
-        .apiKey(System.getenv("ANTHROPIC_MANAGED_API_KEY"))
-        .baseUrl("https://api.anthropic.com")
-        .build());
-
-// 切换到 Kimi 时，将上面的客户端替换为：
-// ManagedAgentClient client = new KimiManagedAgents(System.getenv("KIMI_MANAGED_API_KEY"));
-
-try (client) {
-    Session session = client.beta().sessions().create(
-        new SessionCreateParams(agentId, environmentId, "我的任务"));
-    var events = client.beta().sessions().events();
-    EventSendResult accepted;
-    try (var stream = events.streamStreaming(session.id())) {
-        accepted = events.send(session.id(), "汇总项目的主要功能");
-    }
-    // 先持久化 session.id() 与 accepted.eventIds()。断流后只读历史，不重发任务。
-    SessionResult turn = accepted.eventIds().isEmpty()
-        ? SessionResult.forNewSession() // 仅用于全新、独占、只提交过一次的会话
-        : SessionResult.forInput(accepted.eventIds().get(0));
-    var result = SessionEvents.await(events, session.id(), turn, Duration.ofMinutes(2));
-    switch (result.state()) {
-        case COMPLETED -> System.out.println(result.text());
-        case NEEDS_ACTION -> System.out.println("等待操作：" + result.blockingEventIds());
-        case RUNNING -> System.out.println("本次等待已超时，可继续读取同一任务");
-        default -> System.out.println("请检查状态：" + result.state());
-    }
-}
+```sh
+export MA_ENDPOINT=https://api.catpaw.meituan.com/v1
+mvn -q install
+mvn -q -pl examples exec:java \
+  -Dexec.mainClass=io.zeroharness.managedagents.examples.EndpointDemo \
+  -Dexec.args='"用一句话介绍你的能力"'
 ```
 
-公共类型在 `io.zeroharness.managedagents` 包，两个适配器分别在其
-`anthropic`、`kimi` 子包；`Duration` 来自 `java.time`，
-`AnthropicOkHttpClient` 来自 `com.anthropic.client.okhttp`。
+<a href="src/main/java/io/zeroharness/managedagents/examples/EndpointDemo.java" target="_blank" rel="noopener noreferrer">完整调用示例</a>
+读取 endpoint 和凭据，创建 Session，发送一次消息，按本轮输入 ID 读取结果。
+成功时输出 `state=COMPLETED` 和回复。超时返回 `RUNNING`，需要审批时返回
+`NEEDS_ACTION`。将示例打印的会话和输入 ID 与原账号、endpoint 一起保存。
+若发送响应丢失，SDK 抛出 `SubmissionUnknownException`；已知会话可查历史核对是否受理。
+取得输入 ID 后，可以只恢复观察：
+
+```sh
+mvn -q -pl examples exec:java \
+  -Dexec.mainClass=io.zeroharness.managedagents.examples.EndpointDemo \
+  -Dexec.args='resume SESSION_ID INPUT_EVENT_ID'
+```
+
+应用依赖 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`，从本地 Maven 安装。
+切换已适配的厂商时，替换 endpoint、该账号的凭据和资源 ID 即可。私有网关需显式选用它实际实现的协议，如
+`ManagedAgents.connect(ManagedAgents.Provider.KIMI, gatewayBaseUrl, gatewayKey)`。
+
+### 厂商差异由谁处理？
+
+| 协议 | 适配器处理的差异 |
+| --- | --- |
+| Anthropic | 官方 Java SDK 处理 Beta 协议头与序列化。会话写请求标为一次性，以便按输入 ID 安全恢复。 |
+| Kimi | Bearer 加版本头。历史分页、SSE 续流、输入事件各用不同 ID。 |
+| 智谱 / 火山方舟 | 共享点分隔的事件类型。智谱要求两个版本头，方舟有自己的 API 路径。断流后都可补读会话历史。 |
+| 美团 CatPaw | 使用 `x-api-key`，从发送回执取输入 ID，按 `next_page` 读取主线程事件。 |
+| Qoder | 使用 Bearer 访问令牌。原生 SSE 续流使用 `Last-Event-ID`。 |
+| 阿里云百炼 | 地址包含工作空间。输入封装在 `input`，状态来自 `session_status` 的内容块。待处理调用与审批批次保留在原生事件中。 |
+
+`SessionEvents.await` 只补读原会话。同一页的暂时性传输故障或 503 等服务端错误最多尝试三次，
+401、403 和 429 直接返回调用方。轮内有其他写入方时，结果归属可能无法确认。生产验证应使用目标账号实际运行两轮并模拟断网，核对输入回执、恢复后的结果和计费。
+
+## 原有流式与多轮示例
 
 To run against a real account, configure existing Agent and Environment IDs:
 
