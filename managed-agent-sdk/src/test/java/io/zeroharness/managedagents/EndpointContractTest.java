@@ -24,10 +24,13 @@ class EndpointContractTest {
         "https://api.anthropic.com/, anthropic", "https://api.moonshot.cn/v1/, kimi",
         "https://agent-api.bigmodel.cn/api/agent/managed, zhipu", "https://ark.cn-beijing.volces.com/api/v3, ark",
         "https://api.catpaw.meituan.com/v1, catpaw", "https://api.qoder.com/api/v1/cloud, qoder",
+        "https://api.openai.com/v1, openai", "https://generativelanguage.googleapis.com/v1beta, google",
+        "https://demo.services.ai.azure.com/api/projects/p/agents/a/endpoint/protocols/openai, microsoft",
+        "https://bedrock-agentcore.us-west-2.amazonaws.com, aws",
         "https://ws_example.cn-beijing.maas.aliyuncs.com/api/v1/agentstudio, bailian"
     })
     void identifiesOfficialEndpointsWithoutNetwork(String endpoint, String expected) {
-        try (var client = ManagedAgents.connect(endpoint, SYNTHETIC)) {
+        try (var client = ManagedAgents.connect(endpoint, expected.equals("aws") ? null : SYNTHETIC)) {
             assertEquals(expected, client.provider());
         }
     }

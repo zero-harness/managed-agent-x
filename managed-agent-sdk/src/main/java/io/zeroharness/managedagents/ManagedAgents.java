@@ -12,7 +12,7 @@ import java.util.Objects;
 
 /** Selects a session protocol locally, without sending credentials to discover it. */
 public final class ManagedAgents {
-    public enum Provider { ANTHROPIC, KIMI, ZHIPU, ARK, BAILIAN, CATPAW, QODER }
+    public enum Provider { ANTHROPIC, KIMI, ZHIPU, ARK, BAILIAN, CATPAW, QODER, OPENAI, GOOGLE, MICROSOFT, AWS }
 
     private ManagedAgents() {}
 
@@ -29,13 +29,24 @@ public final class ManagedAgents {
         }
         Provider selected = official != null ? official : provider;
         if (selected == null) throw new IllegalArgumentException("Unknown Managed Agent endpoint; specify the gateway protocol");
-        if (apiKey == null || apiKey.isBlank()) throw new IllegalArgumentException("A Managed Agent API key is required");
+        if (selected != Provider.AWS && (apiKey == null || apiKey.isBlank())) throw new IllegalArgumentException("A Managed Agent API key is required");
+        if (selected == Provider.AWS && apiKey != null && !apiKey.isBlank()) {
+            throw new IllegalArgumentException("AWS uses IAM credentials from the AWS SDK credential chain");
+        }
         String path = url.encodedPath().replaceAll("/+$", "");
         String root = url.newBuilder().encodedPath("/").build().toString();
         if (official != null) {
             String expected = switch (selected) {
-                case ANTHROPIC, KIMI, CATPAW -> "/v1";
+                case ANTHROPIC, KIMI, CATPAW, OPENAI -> "/v1";
                 case ZHIPU -> "/api/agent/managed/v1";
+                case GOOGLE -> "/v1beta";
+                case AWS -> "";
+                case MICROSOFT -> {
+                    if (!path.matches("/api/projects/[^/]+/agents/[^/]+/endpoint/protocols/openai")) {
+                        throw new IllegalArgumentException("Expected an agent-scoped Foundry OpenAI protocol endpoint");
+                    }
+                    yield path;
+                }
                 case ARK -> "/api/v3";
                 case QODER -> "/api/v1/cloud";
                 case BAILIAN -> "/api/v1/agentstudio";
@@ -54,6 +65,8 @@ public final class ManagedAgents {
             case ANTHROPIC -> new AnthropicManagedAgents(AnthropicOkHttpClient.builder()
                     .apiKey(apiKey).baseUrl(base).timeout(Duration.ofSeconds(30)).build());
             case KIMI -> new KimiManagedAgents(URI.create(base), apiKey);
+            case OPENAI, GOOGLE, MICROSOFT -> new NativeTextClient(selected, HttpUrl.get(base), apiKey);
+            case AWS -> new AwsHarnessClient(HttpUrl.get(base));
             case BAILIAN, ARK, ZHIPU, CATPAW, QODER -> new RestSessionClient(selected, HttpUrl.get(base), apiKey);
         };
     }
@@ -81,10 +94,16 @@ public final class ManagedAgents {
             case "api.anthropic.com" -> Provider.ANTHROPIC;
             case "api.moonshot.cn" -> Provider.KIMI;
             case "api.catpaw.meituan.com" -> Provider.CATPAW;
+            case "api.openai.com" -> Provider.OPENAI;
+            case "generativelanguage.googleapis.com" -> Provider.GOOGLE;
             case "api.qoder.com" -> Provider.QODER;
             case "agent-api.bigmodel.cn" -> Provider.ZHIPU;
             case "ark.cn-beijing.volces.com" -> Provider.ARK;
-            default -> host.matches("ws[-_][a-z0-9-]+\\.cn-beijing\\.maas\\.aliyuncs\\.com") ? Provider.BAILIAN : null;
+            default -> {
+                if (host.matches("[a-z0-9-]+\\.services\\.ai\\.azure\\.com")) yield Provider.MICROSOFT;
+                if (host.matches("bedrock-agentcore\\.[a-z0-9-]+\\.amazonaws\\.com(\\.cn)?")) yield Provider.AWS;
+                yield host.matches("ws[-_][a-z0-9-]+\\.cn-beijing\\.maas\\.aliyuncs\\.com") ? Provider.BAILIAN : null;
+            }
         };
     }
 }

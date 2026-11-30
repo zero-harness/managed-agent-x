@@ -5,7 +5,29 @@ import com.fasterxml.jackson.databind.JsonNode;
 /** Runtime subset of the Anthropic Managed Agents resource API. */
 public interface ManagedAgentClient extends AutoCloseable {
     String provider();
-    BetaService beta();
+    default BetaService beta() {
+        throw new UnsupportedOperationException(provider() + " exposes text turns through submit and await");
+    }
+
+    /** Submit once. Each call starts a fresh text conversation. */
+    default TextTurn submit(String agentId, String environmentId, String text) throws InterruptedException {
+        java.util.Objects.requireNonNull(text, "text");
+        var sessions = beta().sessions();
+        var session = sessions.create(new SessionCreateParams(agentId, environmentId, null));
+        var receipt = sessions.events().send(session.id(), text);
+        return new TextTurn(session.id(), receipt.eventIds().isEmpty() ? null : receipt.eventIds().get(0));
+    }
+
+    /** Observe a submitted turn using the same account and endpoint. */
+    default TextTurn.Reply await(TextTurn turn, java.time.Duration timeout) throws InterruptedException {
+        if (timeout.isNegative()) throw new IllegalArgumentException("Negative timeout");
+        if (turn.initialReply() != null && turn.initialReply().state() != SessionResult.State.RUNNING) {
+            return turn.initialReply();
+        }
+        var result = turn.inputId() == null ? SessionResult.forNewSession() : SessionResult.forInput(turn.inputId());
+        var reply = SessionEvents.await(beta().sessions().events(), turn.sessionId(), result, timeout);
+        return new TextTurn.Reply(reply.state(), reply.text(), reply.stopReason(), reply.blockingEventIds());
+    }
 
     @Override
     default void close() {}
