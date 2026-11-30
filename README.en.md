@@ -16,7 +16,7 @@ We want teams to build agent applications with a harness supplied and operated b
 
 Install the reactor with `mvn install`, then depend on `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`.
 Configure each account once with `MA_<PROVIDER>_ENDPOINT` and its credentials and resource IDs. Select it with `MA_PROVIDER`, or override its address with `MA_ENDPOINT`. Run the same command for every provider: `mvn -q -pl examples exec:java -Dexec.args=Hello`.
-<a href="examples/README.md" target="_blank" rel="noopener noreferrer">Run the switchable example</a>
+<a href="examples/README.md" target="_blank" rel="noopener noreferrer">Run the switchable example</a> · <a href="managed-agent-redis/README.md" target="_blank" rel="noopener noreferrer">Optional multi-instance Redis relay</a>
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {

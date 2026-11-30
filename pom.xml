@@ -10,6 +10,7 @@
     <module>managed-agent-anthropic</module>
     <module>managed-agent-kimi</module>
     <module>managed-agent-sdk</module>
+    <module>managed-agent-redis</module>
     <module>examples</module>
   </modules>
   <properties>

@@ -16,7 +16,7 @@
 
 在根目录执行 `mvn install`，应用引入 `io.zeroharness:managed-agent-sdk:0.1.0-SNAPSHOT`。
 按厂商保存 endpoint、凭据和资源 ID 后，改 `MA_PROVIDER` 即可切换，`MA_ENDPOINT` 可临时覆盖地址。十一家共用同一条示例命令 `mvn -q -pl examples exec:java -Dexec.args=Hello`。
-<a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行可切换厂商的示例</a>
+<a href="examples/README.md" target="_blank" rel="noopener noreferrer">运行可切换厂商的示例</a> · <a href="managed-agent-redis/README.md" target="_blank" rel="noopener noreferrer">可选 Redis 跨实例接力</a>
 
 ```java
 try (var client = ManagedAgents.connect(endpoint, apiKey)) {

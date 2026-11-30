@@ -128,3 +128,19 @@ reports blocking event IDs but does not yet submit approvals or tool results.
 Live acceptance remains separate: verify account access and resource readiness,
 two sequential turns sharing context, actual network loss, history retention,
 and tool-action continuation. Offline fixtures cannot establish those guarantees.
+
+## Redis Streams 跨实例接力
+
+从仓库根目录执行 `mvn install`。为各进程配置同一个 `REDIS_URL`。worker 使用 `MA_PROVIDER`、`MA_ENDPOINT`、`MA_API_KEY`、`MA_AGENT_ID`、`MA_ENVIRONMENT_ID`；`MA_BINDING` 填应用分配的不可变账号和部署版本别名。AWS 使用标准 IAM 凭据链。下面的 run ID 在新的独立任务中应替换为新值。
+
+```sh
+relay() { mvn -q -pl examples exec:java -Dexec.mainClass=io.zeroharness.managedagents.examples.RedisRelayDemo "-Dexec.args=$*"; }
+relay start run-demo hello
+relay serve run-demo 8080
+# 另一终端
+curl -N http://127.0.0.1:8080/events
+# 原 worker 停止后，可在配置相同绑定的另一节点执行
+relay recover run-demo
+```
+
+`serve` 绑定本机回环地址。浏览器重连时会携带最后收到的 SSE ID；用 curl 可设置 `Last-Event-ID` 请求其后的事件。读者不需要厂商凭据。 <a href="../managed-agent-redis/README.md" target="_blank" rel="noopener noreferrer">接管、缺口与宿主职责</a>

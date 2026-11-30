@@ -16,6 +16,26 @@
 | Microsoft · Foundry Prompt Agents | 支持 | 应用根据 `function_call` 执行函数，在后续 Response 发送带 `call_id` 的 `function_call_output`。 | 选择 Copilot harness 时须沿用同一个 Conversation，不能用 `previous_response_id` 续接。 | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/function-calling" target="_blank" rel="noopener noreferrer">函数</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/use-tools-skills-copilot-harness" target="_blank" rel="noopener noreferrer">Copilot harness</a> |
 | AWS · Bedrock AgentCore harness | 仅主 Agent | 声明 inline function，在同一 `runtimeSessionId` 再次调用 `InvokeHarness`，提交匹配的 `toolResult`。 | **子 Agent 不继承 inline function**。按请求临时传入的函数定义，续接时须再次提供。 | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html" target="_blank" rel="noopener noreferrer">Harness 工具</a> |
 
+## 托管产品、原生协议与模型绑定
+
+收录条件是厂商负责运行 Agent 循环。含 Anthropic 在内的五家使用形状接近的 Agent、Environment、Session 和 Event。Kimi、百炼沿用相似生命周期，但消息封装不同。OpenAI 使用 Session/Turn/Item，Google 使用带 agent 的 Interaction，Foundry 使用 Agent 专属 Responses，AWS 使用 InvokeHarness。这四家通过各自的协议映射到公共文本入口。
+
+| 产品 | 官方文档中的模型绑定示例 | 来源 |
+| --- | --- | --- |
+| Anthropic | Claude Agent 版本，例如 `claude-opus-5-5` | <a href="https://platform.claude.com/docs/en/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| 智谱 / Z.ai | Agent 的 GLM 模型，例如 `glm-5.3` | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| 火山方舟 / Ark | Agent 的豆包模型或项目推理接入点，例如 `doubao-seed-2-1-pro-260628` | <a href="https://docs.volcengine.com/docs/ark/create-agent-api?lang=zh" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| 美团 CatPaw | 按租户 GET /v1/models 选择，内置模型示例 `LongCat-2.0` | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| Qoder | Agent 的模型档位，例如 `ultimate` | <a href="https://docs.qoder.com/cloud-agents/quickstart" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| Kimi | Agent 的 model.id，例如 `kimi-k3.1-pro` | <a href="https://platform.kimi.com/docs/hosted-agents/agents" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| 百炼 / Model Studio | Agent 的 model.id，例如 `qwen3.7-max` | <a href="https://help.aliyun.com/zh/model-studio/agent-create" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| OpenAI | 保存的 Agent 选择模型，例如 `gpt-6-sol` | <a href="https://developers.openai.com/api/docs/guides/agents-api/configuration" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| Google | Antigravity Agent 使用 Gemini，示例底座 `gemini-4-hydrogen` | <a href="https://aistudio.google.com/docs/antigravity-agent#model-selection" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| Microsoft | Prompt Agent 绑定 Foundry 模型部署，例如 `gpt-5-mini` | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/prompt-agent" target="_blank" rel="noopener noreferrer">官方文档</a> |
+| AWS | Harness 配置指定 Bedrock 模型或推理配置，例如 `global.anthropic.claude-sonnet-5-5` | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html" target="_blank" rel="noopener noreferrer">官方文档</a> |
+
+这些值是官方示例。实际使用的模型由租户的资源版本决定；自定义网关 URL 本身无法证明远端运行了托管循环。Foundry 必须绑定已保存的 Prompt Agent，Google 传托管 Agent 标识，AWS 传 Harness ARN。
+
 ## 百炼能否复用现有业务函数？
 
 如果应用要把本地 `lookupOrder` 的 JSON Schema 随 Agent 配置发给厂商，百炼公开的创建接口没有这个入口，会话级 `tools` 覆盖也沿用同一结构。SSE 协议定义了函数调用与回填事件，因此能解析这些事件，并不足以证明应用可以注册任意本地函数。已有订单查询服务可以封装为 MCP，在百炼注册后将服务 ID 加入 Agent 的 `mcp_servers`。 <a href="https://help.aliyun.com/zh/model-studio/session-create" target="_blank" rel="noopener noreferrer">会话覆盖</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-custom-mcp-skills" target="_blank" rel="noopener noreferrer">接入自定义 MCP</a>

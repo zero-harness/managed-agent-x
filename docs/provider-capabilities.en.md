@@ -16,6 +16,26 @@ Claude Managed Agents is the baseline. This comparison covers the public provide
 | Microsoft · Foundry Prompt Agents | Yes | Execute the `function_call` and send `function_call_output` with its `call_id` in a follow-up response. | The Copilot harness requires the same conversation for follow-ups. It does not support chaining with `previous_response_id`. | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/tools/function-calling" target="_blank" rel="noopener noreferrer">Functions</a> · <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/how-to/use-tools-skills-copilot-harness" target="_blank" rel="noopener noreferrer">Copilot harness</a> |
 | AWS · Bedrock AgentCore harness | Parent agent only | Declare an inline function. Call `InvokeHarness` again with the same `runtimeSessionId` and matching `toolResult`. | **Subagents cannot inherit inline functions.** Repeat any per-invocation tool override when resuming its pending call. | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-tools.html" target="_blank" rel="noopener noreferrer">Harness tools</a> |
 
+## Managed products, wire protocols and model binding
+
+The inclusion criterion is a provider-operated agent loop. Five products including Anthropic use similar Agent, Environment, Session and Event payloads. Kimi and Bailian share that lifecycle with different message envelopes. OpenAI uses Session/Turn/Item, Google uses agent Interactions, Foundry uses agent-scoped Responses, and AWS uses InvokeHarness. The shared text-turn API covers these four through separate protocol adapters.
+
+| Product | Example from provider documentation | Source |
+| --- | --- | --- |
+| Anthropic | Claude agent version, e.g. `claude-opus-5-5` | <a href="https://platform.claude.com/docs/en/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Docs</a> |
+| 智谱 / Z.ai | GLM model on the agent, e.g. `glm-5.3` | <a href="https://docs.bigmodel.cn/cn/managed-agents/quickstart" target="_blank" rel="noopener noreferrer">Docs</a> |
+| 火山方舟 / Ark | Doubao model or project inference endpoint on the agent, e.g. `doubao-seed-2-1-pro-260628` | <a href="https://docs.volcengine.com/docs/ark/create-agent-api?lang=zh" target="_blank" rel="noopener noreferrer">Docs</a> |
+| 美团 CatPaw | Tenant catalog from GET /v1/models, built-in example `LongCat-2.0` | <a href="https://catpaw.meituan.com/docs#/agent/api-reference" target="_blank" rel="noopener noreferrer">Docs</a> |
+| Qoder | Model tier on the agent, e.g. `ultimate` | <a href="https://docs.qoder.com/cloud-agents/quickstart" target="_blank" rel="noopener noreferrer">Docs</a> |
+| Kimi | Agent model.id, e.g. `kimi-k3.1-pro` | <a href="https://platform.kimi.com/docs/hosted-agents/agents" target="_blank" rel="noopener noreferrer">Docs</a> |
+| 百炼 / Model Studio | Agent model.id, e.g. `qwen3.7-max` | <a href="https://help.aliyun.com/zh/model-studio/agent-create" target="_blank" rel="noopener noreferrer">Docs</a> |
+| OpenAI | Saved agent selects a model, e.g. `gpt-6-sol` | <a href="https://developers.openai.com/api/docs/guides/agents-api/configuration" target="_blank" rel="noopener noreferrer">Docs</a> |
+| Google | Antigravity uses a Gemini model, e.g. `gemini-4-hydrogen` | <a href="https://aistudio.google.com/docs/antigravity-agent#model-selection" target="_blank" rel="noopener noreferrer">Docs</a> |
+| Microsoft | Prompt agent references a Foundry model deployment, e.g. `gpt-5-mini` | <a href="https://learn.microsoft.com/en-us/azure/foundry/agents/quickstarts/prompt-agent" target="_blank" rel="noopener noreferrer">Docs</a> |
+| AWS | Harness configuration selects a Bedrock model or inference profile, e.g. `global.anthropic.claude-sonnet-5-5` | <a href="https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/harness-get-started.html" target="_blank" rel="noopener noreferrer">Docs</a> |
+
+These examples describe the configured resource. The actual tenant model requires inspecting that resource version. A custom gateway URL alone cannot verify the remote runtime. Foundry requires a saved prompt agent, Google an agent identifier, and AWS a harness ARN.
+
 ## Can Bailian reuse an existing business function?
 
 If the application needs to send a local `lookupOrder` schema when configuring an agent, Bailian’s published create API has no field for it. Session-level `tools` overrides use that same structure. The SSE protocol defines function call and result events, which alone do not establish a registration path. To expose an existing order service, publish it through MCP, register the server in Model Studio, and add its service ID to the agent’s `mcp_servers`. <a href="https://help.aliyun.com/zh/model-studio/session-create" target="_blank" rel="noopener noreferrer">Session overrides</a> · <a href="https://help.aliyun.com/zh/model-studio/managed-agents-custom-mcp-skills" target="_blank" rel="noopener noreferrer">Register a custom MCP server</a>
