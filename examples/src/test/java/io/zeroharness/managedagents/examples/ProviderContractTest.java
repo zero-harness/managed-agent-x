@@ -143,7 +143,7 @@ class ProviderContractTest {
             var failure = assertThrows(SubmissionUnknownException.class,
                     () -> client.beta().sessions().events().send("session-1", "Do the task"));
             assertEquals("session-1", failure.sessionId());
-            assertEquals(500, failure.statusCode());
+            assertEquals(503, failure.statusCode());
             assertEquals("request-1", failure.requestId());
             assertEquals(1, fixture.submissions);
         }
@@ -302,7 +302,8 @@ class ProviderContractTest {
                     String inputId = "input-" + submissions;
                     String response = provider.equals("kimi") ? "{\"event_id\":\"" + inputId + "\"}"
                             : "{\"data\":[{\"id\":\"" + inputId + "\",\"type\":\"user.message\",\"processed_at\":null}]}";
-                    respond(exchange, failWrite ? 500 : 202, failWrite
+                    if (failWrite) exchange.getResponseHeaders().set("Retry-After", "0");
+                    respond(exchange, failWrite ? 503 : 202, failWrite
                             ? "{\"type\":\"error\",\"error\":{\"type\":\"api_error\",\"message\":\"Lost acknowledgement\"}}" : response, false);
                 } else if (path.endsWith("/events/stream")) {
                     calls.add("stream");

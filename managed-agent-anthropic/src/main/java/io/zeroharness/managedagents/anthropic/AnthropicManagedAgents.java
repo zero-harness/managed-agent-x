@@ -2,6 +2,9 @@ package io.zeroharness.managedagents.anthropic;
 
 import com.anthropic.client.AnthropicClient;
 import com.anthropic.core.ObjectMappers;
+import com.anthropic.core.http.HttpMethod;
+import com.anthropic.core.http.HttpRequestBody;
+import com.anthropic.core.http.Interceptor;
 import com.anthropic.errors.AnthropicServiceException;
 import com.anthropic.models.beta.sessions.events.BetaManagedAgentsUserMessageEventParams;
 import com.anthropic.models.beta.sessions.events.EventListParams;
@@ -20,7 +23,22 @@ public final class AnthropicManagedAgents implements ManagedAgentClient {
     /** The adapter owns the supplied client and closes it when closed. */
     public AnthropicManagedAgents(AnthropicClient sdk) {
         // The official SDK otherwise retries some POST failures. Acceptance may be ambiguous.
-        this.sdk = Objects.requireNonNull(sdk).withOptions(options -> options.maxRetries(0));
+        this.sdk = Objects.requireNonNull(sdk).withOptions(options -> options.maxRetries(0)
+                .addInterceptor(Interceptor.syncOnly((next, request, requestOptions) -> {
+                    if (request.method() == HttpMethod.POST && request.body().isPresent()) {
+                        // OkHttp can replay a repeatable POST on 503 + Retry-After: 0 even with SDK retries off.
+                        var body = request.body().get();
+                        HttpRequestBody singleUse = new HttpRequestBody() {
+                            public String contentType() { return body.contentType(); }
+                            public long contentLength() { return body.contentLength(); }
+                            public boolean repeatable() { return false; }
+                            public void writeTo(java.io.OutputStream output) { body.writeTo(output); }
+                            public void close() { body.close(); }
+                        };
+                        request = request.toBuilder().body(singleUse).build();
+                    }
+                    return next.execute(request, requestOptions);
+                })));
     }
 
     public String provider() { return "anthropic"; }
